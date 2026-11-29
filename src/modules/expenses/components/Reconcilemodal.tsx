@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { useEffect, useMemo } from "react";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import {
   HiOutlineCheckCircle,
   HiOutlineExclamationCircle,
@@ -8,6 +8,9 @@ import {
 } from "react-icons/hi";
 import CustomModal from "../../../components/common/CustomModal";
 import CustomInput from "../../../components/common/CustomInput";
+
+const DENOMINATIONS = [500, 200, 100, 50, 20, 10, 5, 2, 1] as const;
+type Denomination = (typeof DENOMINATIONS)[number];
 
 interface Props {
   open: boolean;
@@ -18,9 +21,16 @@ interface Props {
 }
 
 interface ReconcileFormValues {
-  physicalCash: string;
+  counts: Record<`${Denomination}`, string>;
   notes: string;
 }
+
+const emptyCounts = (): ReconcileFormValues["counts"] => ({
+  500: "0", 200: "0", 100: "0", 50: "0", 20: "0", 10: "0", 5: "0", 2: "0", 1: "0",
+});
+
+const isValidCount = (value: string) =>
+  /^\d+$/.test(value) && Number.isSafeInteger(Number(value));
 
 const ReconcileModal = ({
   open,
@@ -34,27 +44,35 @@ const ReconcileModal = ({
     handleSubmit,
     reset,
     clearErrors,
-    formState: { errors },
+    trigger,
+    formState: { errors, isSubmitted },
   } = useForm<ReconcileFormValues>({
-    defaultValues: { physicalCash: "", notes: "" },
+    mode: "onChange",
+    defaultValues: { counts: emptyCounts(), notes: "" },
   });
 
   useEffect(() => {
     if (!open) return;
-    reset({ physicalCash: "", notes: "" });
+    reset({ counts: emptyCounts(), notes: "" });
   }, [open, reset]);
 
-  const physicalCash = useWatch({ control, name: "physicalCash" });
-  const physicalNum = Number(physicalCash);
-  const difference = physicalNum - systemBalance;
-  const hasCounted =
-    physicalCash.trim() !== "" && Number.isFinite(physicalNum) && physicalNum >= 0;
+  const counts = useWatch({ control, name: "counts" }) ?? emptyCounts();
+  const physicalNum = useMemo(() => DENOMINATIONS.reduce((sum, denomination) => {
+    const count = Number(counts[denomination]);
+    return sum + (Number.isSafeInteger(count) && count > 0 ? denomination * count : 0);
+  }, 0), [counts]);
+  const hasCounted = DENOMINATIONS.every((denomination) => isValidCount(counts[denomination]));
+  const difference = Math.round((physicalNum - systemBalance) * 100) / 100;
   const matches = hasCounted && difference === 0;
   const hasDiff = hasCounted && difference !== 0;
 
   useEffect(() => {
-    if (!hasDiff) clearErrors("notes");
-  }, [hasDiff, clearErrors]);
+    if (!hasDiff) {
+      clearErrors("notes");
+    } else if (isSubmitted) {
+      void trigger("notes");
+    }
+  }, [hasDiff, isSubmitted, clearErrors, trigger]);
 
   const handleFormSubmit = () => {
     onSubmit();
@@ -120,24 +138,48 @@ const ReconcileModal = ({
           </div>
         </div>
 
-        <CustomInput
-          name="physicalCash"
-          control={control}
-          label="Physical Cash Count (₹)"
-          placeholder="Count the actual cash in box"
-          isrequired
-          numbersOnly
-          errors={errors}
-          rules={{
-            required: "Cash count is required",
-            validate: (v: string) =>
-              (Number.isFinite(Number(v)) && Number(v) >= 0) ||
-              "Enter a valid, non-negative cash count",
-          }}
-        />
+        <section className="rounded-xl border border-slate-200 bg-white p-4" aria-labelledby="cash-count-heading">
+          <div className="mb-3 flex items-start justify-between gap-3">
+            <div>
+              <h3 id="cash-count-heading" className="text-sm font-semibold text-slate-800">Count notes and coins</h3>
+              <p className="mt-1 text-xs text-slate-500">Enter how many of each denomination are in the cash box. Leave 0 where you have none.</p>
+            </div>
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">INR</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {DENOMINATIONS.map((denomination) => (
+              <div key={denomination} className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+                <label htmlFor={`denomination-${denomination}`} className="mb-1.5 flex items-center justify-between text-xs font-semibold text-slate-600">
+                  <span>₹{denomination}</span><span className="font-normal text-slate-400">notes / coins</span>
+                </label>
+                <Controller
+                  control={control}
+                  name={`counts.${denomination}`}
+                  rules={{ required: "Enter 0 if none", validate: (value) => isValidCount(value) || "Enter a valid whole number, 0 or more" }}
+                  render={({ field }) => (
+                    <input {...field} id={`denomination-${denomination}`} type="number" min="0" step="1" inputMode="numeric" placeholder="0" onFocus={(event) => event.currentTarget.select()} disabled={isSubmitting} aria-label={`Count of ₹${denomination}`} aria-invalid={!!errors.counts?.[denomination]} className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-800 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
+                  )}
+                />
+                {errors.counts?.[denomination] && <span className="mt-1 block text-[11px] text-red-600">{errors.counts[denomination]?.message}</span>}
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 flex items-center justify-between rounded-lg bg-emerald-50 px-3 py-2.5">
+            <span className="text-sm font-medium text-emerald-800">Physical cash total</span>
+            <span className="text-lg font-bold text-emerald-800">₹{physicalNum.toLocaleString("en-IN")}</span>
+          </div>
+        </section>
+
+        {errors.counts && (
+          <p role="alert" className="text-sm font-medium text-red-600">
+            Check the highlighted cash counts. Enter 0 for denominations you do not have.
+          </p>
+        )}
 
         {hasCounted && (
           <div
+            role="status"
+            aria-live="polite"
             className={`rounded-xl border p-4 ${
               matches
                 ? "bg-emerald-50 border-emerald-200"
@@ -186,10 +228,10 @@ const ReconcileModal = ({
                   }`}
                 >
                   {matches
-                    ? "All transactions reconciled successfully"
+                    ? "Physical cash matches the system balance. Ready to reconcile."
                     : difference > 0
-                    ? "Physical cash is more than system records — investigate"
-                    : "Physical cash is less than system records — investigate"}
+                    ? "Cash is above the system balance. Enter a note explaining the extra cash before confirming."
+                    : "Cash is below the system balance. Enter a note explaining the shortage before confirming."}
                 </div>
               </div>
             </div>
@@ -204,6 +246,7 @@ const ReconcileModal = ({
             hasDiff ? "Explain the difference..." : "Any observations..."
           }
           isrequired={hasDiff}
+          disabled={isSubmitting}
           errors={errors}
           rules={{
             required: hasDiff
