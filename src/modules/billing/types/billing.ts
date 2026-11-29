@@ -69,6 +69,8 @@ export interface InvoiceItem {
 }
 
 export interface Invoice {
+  invoiceDate?: string;
+  createdAt?: string;
   id: string;
   customerDbId?: string | null;
   invoiceNo: string;
@@ -93,6 +95,8 @@ export interface Invoice {
   balanceAmount: number;
   extraPaymentCollected?: number;
   outstandingAfter?: number;
+  previousOutstanding?: number;
+  totalReceived?: number;
   status: "Paid" | "Pending" | "Partial" | "Overdue" | "Cancelled";
   paymentMode: string;
   deliveryMode: string;

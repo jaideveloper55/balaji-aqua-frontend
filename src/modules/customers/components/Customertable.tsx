@@ -13,6 +13,7 @@ import {
   HiOutlineCog,
 } from "react-icons/hi";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useOrgConfig } from "../../../config/OrgThemeContext";
 import { getCustomersApi, removeCustomerApi } from "../api/customers.api";
 import {
   successNotification,
@@ -43,6 +44,7 @@ const CustomerTable: React.FC<CustomerTableProps> = ({
   onSelectionChange,
 }) => {
   const queryClient = useQueryClient();
+  const { theme } = useOrgConfig();
 
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -199,7 +201,10 @@ const CustomerTable: React.FC<CustomerTableProps> = ({
       width: 280,
       render: (_, r) => (
         <div className="flex items-center gap-3 py-1">
-          <div className="w-10 h-10 rounded-xl bg-blue-500 flex items-center justify-center shrink-0 shadow-sm">
+          <div
+            className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm"
+            style={{ backgroundColor: theme.primary }}
+          >
             <span className="text-[12px] font-bold text-white">
               {r.name
                 .split(" ")
@@ -386,8 +391,17 @@ const CustomerTable: React.FC<CustomerTableProps> = ({
       />
 
       {selectedRowKeys.length > 0 && (
-        <div className="flex items-center justify-between px-4 py-2.5 bg-blue-50 border border-blue-100 rounded-xl">
-          <span className="text-[13px] font-semibold text-blue-700">
+        <div
+          className="flex items-center justify-between px-4 py-2.5 rounded-xl"
+          style={{
+            backgroundColor: theme.primarySoft,
+            border: `1px solid ${theme.primary}30`,
+          }}
+        >
+          <span
+            className="text-[13px] font-semibold"
+            style={{ color: theme.primary }}
+          >
             {selectedRowKeys.length} customer
             {selectedRowKeys.length > 1 ? "s" : ""} selected
           </span>
@@ -396,7 +410,8 @@ const CustomerTable: React.FC<CustomerTableProps> = ({
               setSelectedRowKeys([]);
               onSelectionChange?.([]);
             }}
-            className="text-[12px] text-blue-500 hover:text-blue-700 font-medium"
+            className="text-[12px] font-medium"
+            style={{ color: theme.primary }}
           >
             Clear selection
           </button>

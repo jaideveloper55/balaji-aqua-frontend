@@ -15,6 +15,7 @@ import { Customer } from "../../types/billing";
 import { formatCurrency } from "../../utils/Helpers";
 import CustomModal from "../../../../components/common/CustomModal";
 import CustomDateRange from "../../../../components/common/CustomDateRange";
+import { formatBillDate, getKolkataDate } from "../../utils/billDate";
 
 export interface PaymentSplit {
   mode: "CASH" | "UPI" | "BANK_TRANSFER";
@@ -23,6 +24,9 @@ export interface PaymentSplit {
 }
 
 interface Props {
+  invoiceDate: string;
+  billDateError: string;
+  checkoutError: string;
   open: boolean;
   isProcessing: boolean;
   selectedCustomer: Customer | null;
@@ -86,6 +90,9 @@ const SPLIT_ROWS: {
 ];
 
 const PaymentModal: React.FC<Props> = ({
+  invoiceDate,
+  billDateError,
+  checkoutError,
   open,
   isProcessing,
   selectedCustomer,
@@ -329,7 +336,7 @@ const PaymentModal: React.FC<Props> = ({
   })();
 
   const confirmDisabled =
-    isProcessing || (!isSplit && paymentMode === "upi" && !upiVerified);
+    isProcessing || Boolean(billDateError) || (!isSplit && paymentMode === "upi" && !upiVerified);
 
   const paymentMethods = [
     { key: "cash", label: "Cash", icon: <HiOutlineCash className="w-5 h-5" /> },
@@ -399,6 +406,16 @@ const PaymentModal: React.FC<Props> = ({
       footer={modalFooter}
     >
       <div className="space-y-4">
+        <div className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3">
+          <div className="flex items-center gap-2 text-[13px] font-semibold text-blue-900">
+            <HiOutlineCalendar className="h-4 w-4" aria-hidden="true" />
+            Bill date: {formatBillDate(invoiceDate)}
+          </div>
+          {invoiceDate < getKolkataDate() && <p className="mt-1 text-[12px] text-blue-800">
+            Adding a missed bill for {formatBillDate(invoiceDate)}. Payments collected now will be recorded today.
+          </p>}
+        </div>
+        {(checkoutError || billDateError) && <p role="alert" className="rounded-lg border border-red-100 bg-red-50 p-3 text-[12px] text-red-700">{checkoutError || billDateError}</p>}
         {/* ── Bill Summary ── */}
         <div className="bg-gradient-to-br from-emerald-50 to-green-50 rounded-xl p-4 border border-emerald-100">
           <div className="text-[11px] text-emerald-600 font-medium uppercase tracking-wide mb-1">

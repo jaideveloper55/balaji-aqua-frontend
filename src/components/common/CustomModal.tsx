@@ -1,5 +1,6 @@
 import { ReactNode, useEffect } from "react";
 import { IoClose } from "react-icons/io5";
+import { useOrgConfig } from "../../config/OrgThemeContext";
 
 type ModalSize =
   | "sm"
@@ -28,6 +29,9 @@ interface CustomModalProps {
   subtitle?: string;
   icon?: ReactNode;
   iconTone?: IconTone;
+  iconColor?: string;
+  iconBackground?: string;
+  headerGradient?: string;
   size?: ModalSize;
   children: ReactNode;
   footer?: ReactNode;
@@ -35,7 +39,6 @@ interface CustomModalProps {
   showCloseButton?: boolean;
   closeOnOverlayClick?: boolean;
   closeOnEsc?: boolean;
-  /** Block close until parent allows it. Useful for "discard changes?" confirms. */
   beforeClose?: () => boolean | Promise<boolean>;
   className?: string;
   bodyClassName?: string;
@@ -62,7 +65,10 @@ const TONE_MAP: Record<IconTone, { bg: string; gradient: string }> = {
     bg: "bg-emerald-600",
     gradient: "from-emerald-50/80 via-white to-emerald-50/80",
   },
-  red: { bg: "bg-red-600", gradient: "from-red-50/80 via-white to-red-50/80" },
+  red: {
+    bg: "bg-red-600",
+    gradient: "from-red-50/80 via-white to-red-50/80",
+  },
   amber: {
     bg: "bg-amber-500",
     gradient: "from-amber-50/80 via-white to-amber-50/80",
@@ -88,6 +94,9 @@ const CustomModal = ({
   subtitle,
   icon,
   iconTone = "blue",
+  iconColor,
+  iconBackground,
+  headerGradient,
   size = "2xl",
   children,
   footer,
@@ -99,13 +108,30 @@ const CustomModal = ({
   className = "",
   bodyClassName = "",
 }: CustomModalProps) => {
-  // body scroll lock
+  const { theme } = useOrgConfig();
+
+  const tone = TONE_MAP[iconTone];
+
+  // Use organization branding for default blue tone.
+  const isBrandTone = iconTone === "blue";
+
+  const resolvedIconBackground =
+    iconBackground ?? (isBrandTone ? theme.primary : undefined);
+
+  const resolvedHeaderGradient =
+    headerGradient ??
+    (isBrandTone
+      ? `linear-gradient(to right, ${theme.primarySoft}, #ffffff, ${theme.primarySoft})`
+      : undefined);
+
+  // Body scroll lock
   useEffect(() => {
     if (open) {
       document.body.style.overflow = "hidden";
     } else {
       document.body.style.overflow = "unset";
     }
+
     return () => {
       document.body.style.overflow = "unset";
     };
@@ -116,23 +142,30 @@ const CustomModal = ({
       const ok = await beforeClose();
       if (!ok) return;
     }
+
     onClose();
   };
 
   // ESC key
   useEffect(() => {
     if (!closeOnEsc) return;
+
     const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && open) handleClose();
+      if (e.key === "Escape" && open) {
+        handleClose();
+      }
     };
+
     document.addEventListener("keydown", handleEscape);
-    return () => document.removeEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+    };
+
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, closeOnEsc]);
 
   if (!open) return null;
-
-  const tone = TONE_MAP[iconTone];
 
   return (
     <>
@@ -157,14 +190,29 @@ const CustomModal = ({
           {/* Header */}
           <div
             className={`flex items-center justify-between px-6 py-4 border-b border-slate-100
-              bg-gradient-to-r ${tone.gradient}
-              relative z-20 rounded-t-2xl`}
+              relative z-20 rounded-t-2xl ${
+                !resolvedHeaderGradient
+                  ? `bg-gradient-to-r ${tone.gradient}`
+                  : ""
+              }`}
+            style={
+              resolvedHeaderGradient
+                ? { background: resolvedHeaderGradient }
+                : undefined
+            }
           >
             <div className="flex items-center gap-4 flex-1 min-w-0">
               {icon && (
                 <div
-                  className={`relative p-3 ${tone.bg} rounded-xl shadow-lg shrink-0
-                    transform transition-transform hover:scale-105 text-white`}
+                  className={`relative p-3 rounded-xl shadow-lg shrink-0
+                    transform transition-transform hover:scale-105 text-white
+                    ${!resolvedIconBackground ? tone.bg : ""}`}
+                  style={{
+                    ...(resolvedIconBackground
+                      ? { backgroundColor: resolvedIconBackground }
+                      : {}),
+                    color: iconColor ?? "#ffffff",
+                  }}
                 >
                   {icon}
                 </div>
@@ -177,6 +225,7 @@ const CustomModal = ({
                 >
                   {title}
                 </h1>
+
                 {subtitle && (
                   <p className="text-sm text-slate-500 mt-0.5 truncate">
                     {subtitle}
@@ -187,6 +236,7 @@ const CustomModal = ({
 
             <div className="flex items-center gap-2 ml-4 shrink-0">
               {headerRight}
+
               {showCloseButton && (
                 <button
                   onClick={handleClose}
@@ -211,7 +261,7 @@ const CustomModal = ({
           {footer && (
             <div
               className="border-t border-slate-100 bg-gradient-to-r from-slate-50 via-white to-slate-50
-              px-6 py-4 relative z-20 rounded-b-2xl"
+                px-6 py-4 relative z-20 rounded-b-2xl"
             >
               {footer}
             </div>

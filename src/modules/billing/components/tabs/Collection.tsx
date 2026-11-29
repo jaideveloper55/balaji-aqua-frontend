@@ -28,13 +28,15 @@ import DayClosingReport, {
   PettyCashRow,
 } from "../DayClosingReport";
 import { useAuthStore } from "../../../../store/auth.store";
+import { useQuery } from "@tanstack/react-query";
+import { getDayClosingApi } from "../../api/billing.api";
+import {
+  emptyClosingTotals,
+  mapClosingCustomers,
+} from "../../utils/dayClosing";
+import { getKolkataDate } from "../../utils/billDate";
 
 export type DateRange = [Dayjs | null, Dayjs | null] | null;
-
-const customerKey = (name?: string | null): string => {
-  const trimmed = name?.trim();
-  return trimmed ? trimmed.toLowerCase() : "walk-in";
-};
 
 interface ExpenseRow {
   id: string;
@@ -77,7 +79,6 @@ interface Props {
   allPayments?: PaymentEntry[];
   pettyCashTransactions?: PettyCashRow[];
   dayInvoices?: Invoice[];
-  customerBalances?: Map<string, { oldBalance: number; newBalance: number }>;
 }
 
 const CollectionTab: React.FC<Props> = ({
@@ -109,7 +110,6 @@ const CollectionTab: React.FC<Props> = ({
   allPayments,
   pettyCashTransactions,
   dayInvoices,
-  customerBalances,
 }) => {
   const [showClosing, setShowClosing] = useState(false);
   const reportRef = useRef<HTMLDivElement>(null);
@@ -122,6 +122,18 @@ const CollectionTab: React.FC<Props> = ({
   const from = dateRange?.[0] ?? null;
   const to = dateRange?.[1] ?? null;
   const hasRange = !!(from && to);
+  const activeCompanyId = useAuthStore((s) => s.activeCompanyId);
+  const closingFrom = from?.format("YYYY-MM-DD") ?? getKolkataDate();
+  const closingTo = to?.format("YYYY-MM-DD") ?? closingFrom;
+  const closingReport = useQuery({
+    queryKey: ["billing-day-closing", activeCompanyId, closingFrom, closingTo],
+    queryFn: () =>
+      getDayClosingApi({ dateFrom: closingFrom, dateTo: closingTo }),
+    enabled: showClosing && hasRange,
+    staleTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
 
   const periodLabel = (() => {
     if (!hasRange) return "All time";
@@ -157,7 +169,7 @@ const CollectionTab: React.FC<Props> = ({
 
   const searchInput = watch("search") ?? "";
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(
-    undefined
+    undefined,
   );
   const firstRun = useRef(true);
 
@@ -219,90 +231,6 @@ const CollectionTab: React.FC<Props> = ({
     },
   ];
 
-  const customerBreakdown = useMemo(() => {
-    const invoicesList = dayInvoices ?? [];
-    const paymentsList = allPayments ?? safePayments;
-
-    // First real (non-generic) casing seen for each canonical key wins,
-    // so "LOCAL" and "local" both render under one label instead of
-    // splitting into separate rows.
-    const displayNameByKey = new Map<string, string>();
-    const keyFor = (raw?: string | null) => {
-      const key = customerKey(raw);
-      if (!displayNameByKey.has(key)) {
-        displayNameByKey.set(key, raw?.trim() || "Walk-in");
-      }
-      return key;
-    };
-
-    const paidByCustomer = new Map<
-      string,
-      {
-        cash: number;
-        upi: number;
-        bank: number;
-      }
-    >();
-    for (const p of paymentsList) {
-      const key = keyFor(p.customerName);
-      if (!paidByCustomer.has(key)) {
-        paidByCustomer.set(key, { cash: 0, upi: 0, bank: 0 });
-      }
-      const entry = paidByCustomer.get(key)!;
-      const mode = (p.mode ?? "").toLowerCase();
-      if (mode === "cash" || mode === "card") entry.cash += p.amount ?? 0;
-      else if (mode === "upi") entry.upi += p.amount ?? 0;
-      else if (mode.includes("bank")) entry.bank += p.amount ?? 0;
-    }
-
-    const salesByCustomer = new Map<
-      string,
-      { total: number; credit: number; count: number }
-    >();
-    for (const inv of invoicesList) {
-      if (inv.status === "Cancelled") continue;
-      const key = keyFor(inv.customerName);
-      if (!salesByCustomer.has(key)) {
-        salesByCustomer.set(key, { total: 0, credit: 0, count: 0 });
-      }
-      const entry = salesByCustomer.get(key)!;
-      entry.total += inv.grandTotal ?? 0;
-      entry.credit += inv.balanceAmount ?? 0;
-      entry.count += 1;
-    }
-
-    const allKeys = new Set([
-      ...salesByCustomer.keys(),
-      ...paidByCustomer.keys(),
-    ]);
-
-    return Array.from(allKeys)
-      .map((key) => {
-        const sales = salesByCustomer.get(key) ?? {
-          total: 0,
-          credit: 0,
-          count: 0,
-        };
-        const paid = paidByCustomer.get(key) ?? { cash: 0, upi: 0, bank: 0 };
-        return {
-          name: displayNameByKey.get(key) ?? "Walk-in",
-          totalAmount: sales.total,
-          cashAmount: paid.cash,
-          upiAmount: paid.upi,
-          bankAmount: paid.bank,
-          creditAmount: sales.credit,
-          invoiceCount: sales.count,
-        };
-      })
-      .sort((a, b) => {
-        const activityA =
-          a.totalAmount + a.cashAmount + a.upiAmount + a.bankAmount;
-        const activityB =
-          b.totalAmount + b.cashAmount + b.upiAmount + b.bankAmount;
-        return activityB - activityA;
-      });
-  }, [dayInvoices, allPayments, safePayments]);
-
   const productBreakdown = useMemo(() => {
     const invoicesList = dayInvoices ?? [];
 
@@ -351,50 +279,35 @@ const CollectionTab: React.FC<Props> = ({
   const totalPettyCashOut = useMemo(
     () =>
       (pettyCashTransactions ?? []).reduce((s, p) => s + (p.amount ?? 0), 0),
-    [pettyCashTransactions]
+    [pettyCashTransactions],
   );
 
   // ── Build closing report data ──────────────────────────────────────
   const closingData: DayClosingData = useMemo(() => {
-    const customerIdByName = new Map<string, string | null>();
-    for (const inv of dayInvoices ?? []) {
-      if (inv.status === "Cancelled") continue;
-      const key = customerKey(inv.customerName);
-      if (!customerIdByName.has(key)) {
-        customerIdByName.set(key, inv.customerDbId ?? null);
-      }
-    }
-
-    const enrichedCustomerBreakdown = customerBreakdown.map((c) => {
-      const customerId = customerIdByName.get(customerKey(c.name));
-      const balances = customerId
-        ? customerBalances?.get(customerId)
-        : undefined;
-
-      return {
-        ...c,
-        previousOutstanding: balances?.oldBalance ?? 0,
-        newOutstanding: balances?.newBalance ?? c.creditAmount,
-      };
-    });
-
+    const report = closingReport.data;
     return {
-      date: from?.format("YYYY-MM-DD") ?? dayjs().format("YYYY-MM-DD"),
+      date: report?.period.from ?? closingFrom,
+      endDate: report?.period.to ?? closingTo,
+      generatedAt: closingReport.dataUpdatedAt
+        ? new Date(closingReport.dataUpdatedAt).toISOString()
+        : undefined,
       companyName: companyName ?? "",
-      invoiceCount: safeInvoiceCount,
-      totalBilled: safeInvoicedTotal,
-      creditSales: safeCreditSales,
-      cashCollected: safeCash,
-      upiCollected: safeUPI,
-      bankCollected: safeBank,
-      totalCollected: safeTotal,
-      totalOutstanding: safeOutstanding,
+      invoiceCount: report?.invoices.count ?? 0,
+      totalBilled: report?.invoices.totalBilled ?? 0,
+      creditSales: report?.creditSales ?? 0,
+      cashCollected: report?.payments.CASH ?? 0,
+      upiCollected: report?.payments.UPI ?? 0,
+      bankCollected: report?.payments.BANK_TRANSFER ?? 0,
+      totalCollected: report?.payments.total ?? 0,
+      totalOutstanding: report?.customerTotals.newBalance ?? 0,
       expenses: expenses ?? [],
       totalExpenses: totalExpenses ?? 0,
       cashExpenses: cashExpenses ?? 0,
       pettyCashExpenses: pettyCashTransactions ?? [],
       totalPettyCashOut,
-      customerBreakdown: enrichedCustomerBreakdown,
+      cardCollected: report?.payments.CARD ?? 0,
+      customerBreakdown: report ? mapClosingCustomers(report) : [],
+      customerTotals: report?.customerTotals ?? emptyClosingTotals,
       productBreakdown,
       payments: allPayments ?? safePayments,
     };
@@ -414,15 +327,23 @@ const CollectionTab: React.FC<Props> = ({
     cashExpenses,
     pettyCashTransactions,
     totalPettyCashOut,
-    customerBreakdown,
+    closingReport.data,
+    closingReport.dataUpdatedAt,
+    closingFrom,
+    closingTo,
     productBreakdown,
     allPayments,
     safePayments,
     dayInvoices,
-    customerBalances,
   ]);
 
   const handlePrintClosing = () => {
+    if (
+      closingReport.isFetching ||
+      closingReport.isError ||
+      !closingReport.data
+    )
+      return;
     const content = reportRef.current;
     if (!content) return;
 
@@ -434,10 +355,11 @@ const CollectionTab: React.FC<Props> = ({
       <html>
         <head>
           <title>Day Closing Report — ${dayjs(closingData.date).format(
-            "DD MMM YYYY"
+            "DD MMM YYYY",
           )}</title>
           <style>
             * { margin: 0; padding: 0; box-sizing: border-box; }
+            @page { size: A4 landscape; margin: 12mm; }
             body { font-family: 'Inter', -apple-system, sans-serif; color: #1f2937; }
             table { border-collapse: collapse; width: 100%; }
             @media print {
@@ -551,6 +473,12 @@ const CollectionTab: React.FC<Props> = ({
 
           <button
             onClick={() => setShowClosing(true)}
+            disabled={!hasRange}
+            title={
+              !hasRange
+                ? "Select a date or date range to view day closing"
+                : "View sales, collections and carried customer dues"
+            }
             className="flex items-center gap-2 px-4 py-2 rounded-lg bg-gray-900 text-white text-[13px] font-semibold hover:bg-gray-800 transition-colors shadow-sm"
           >
             <HiOutlineMoon className="w-4 h-4" /> Close Day
@@ -716,6 +644,14 @@ const CollectionTab: React.FC<Props> = ({
         data={closingData}
         onClose={() => setShowClosing(false)}
         onPrint={handlePrintClosing}
+        loading={
+          closingReport.isFetching ||
+          (!closingReport.data && !closingReport.isError)
+        }
+        error={closingReport.isError}
+        onRetry={() => {
+          void closingReport.refetch();
+        }}
       />
     </div>
   );

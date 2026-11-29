@@ -16,11 +16,9 @@ import {
   TabDef,
   CustomerMode,
 } from "../types/billing";
-import {
-  formatCurrency,
-  getTodayString,
-  getCurrentTimeString,
-} from "../utils/Helpers";
+import { formatCurrency, getTodayString } from "../utils/Helpers";
+import { useBillDate } from "../hooks/useBillDate";
+import { getInvoiceDates, validateBillDate } from "../utils/billDate";
 import PageHeader from "../components/PageHeader";
 import POSTab from "../components/tabs/Postab";
 import InvoicesTab from "../components/tabs/Invoices";
@@ -136,11 +134,13 @@ const TYPE_MAP: Record<string, string> = {
 const BillingPage = () => {
   const queryClient = useQueryClient();
   const today = getTodayString();
+  const billDate = useBillDate();
+  const [checkoutError, setCheckoutError] = useState("");
 
   const [, setCustomers] = useState<Customer[]>([]);
   const [activeTab, setActiveTab] = useState<TabKey>("pos");
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(
-    null
+    null,
   );
   const [lastDueDate, setLastDueDate] = useState<string | null>(null);
   const [customerMode, setCustomerMode] = useState<CustomerMode>("existing");
@@ -163,7 +163,7 @@ const BillingPage = () => {
   const [exportDefaultType, setExportDefaultType] =
     useState<ExportType>("invoices");
   const [generatedInvoice, setGeneratedInvoice] = useState<Invoice | null>(
-    null
+    null,
   );
   const [showInvoiceSuccess, setShowInvoiceSuccess] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
@@ -215,13 +215,13 @@ const BillingPage = () => {
         (cartData.items ?? []).map((item: any) => ({
           ...item,
           total: item.total ?? item.lineTotal ?? 0,
-        }))
+        })),
       );
     }
   }, [cartData]);
 
   const getEffectivePrice = (
-    product: POSProduct
+    product: POSProduct,
   ): { price: number; isCustom: boolean } => {
     return { price: product.basePrice, isCustom: false };
   };
@@ -253,7 +253,7 @@ const BillingPage = () => {
         .catch((err: any) => {
           errorNotification(
             "Remove Failed",
-            err?.message ?? "Could not remove item"
+            err?.message ?? "Could not remove item",
           );
         });
       return;
@@ -266,7 +266,7 @@ const BillingPage = () => {
       .catch((err: any) => {
         errorNotification(
           "Update Failed",
-          err?.message ?? "Could not update item"
+          err?.message ?? "Could not update item",
         );
       });
   };
@@ -280,7 +280,7 @@ const BillingPage = () => {
       .catch((err: any) => {
         errorNotification(
           "Update Failed",
-          err?.message ?? "Could not update rate"
+          err?.message ?? "Could not update rate",
         );
       });
   };
@@ -293,7 +293,7 @@ const BillingPage = () => {
       .catch((err: any) => {
         errorNotification(
           "Reset Failed",
-          err?.message ?? "Could not reset rate"
+          err?.message ?? "Could not reset rate",
         );
       });
   };
@@ -307,7 +307,7 @@ const BillingPage = () => {
       .catch((err: any) => {
         errorNotification(
           "Update Failed",
-          err?.message ?? "Could not update item"
+          err?.message ?? "Could not update item",
         );
       });
   };
@@ -320,7 +320,7 @@ const BillingPage = () => {
       .catch((err: any) => {
         errorNotification(
           "Remove Failed",
-          err?.message ?? "Could not remove item"
+          err?.message ?? "Could not remove item",
         );
       });
   };
@@ -328,12 +328,14 @@ const BillingPage = () => {
   const clearCart = () => {
     clearCartApi()
       .then(() => {
+        billDate.reset();
+        setCheckoutError("");
         queryClient.invalidateQueries({ queryKey: ["billing-cart"] });
       })
       .catch((err: any) => {
         errorNotification(
           "Clear Failed",
-          err?.message ?? "Could not clear cart"
+          err?.message ?? "Could not clear cart",
         );
       });
   };
@@ -349,7 +351,7 @@ const BillingPage = () => {
     onError: (err: any) => {
       errorNotification(
         "Update Failed",
-        err?.message ?? "Could not update cart settings"
+        err?.message ?? "Could not update cart settings",
       );
     },
   });
@@ -414,7 +416,7 @@ const BillingPage = () => {
       page: outstandingPage,
       limit: OUTSTANDING_PAGE_SIZE,
     }),
-    [outstandingFilter, outstandingSearch, outstandingSortBy, outstandingPage]
+    [outstandingFilter, outstandingSearch, outstandingSortBy, outstandingPage],
   );
 
   const dailySummaryFilters = useMemo(() => {
@@ -448,12 +450,12 @@ const BillingPage = () => {
         amount: Number(e.amount),
         paymentMode: e.paymentMode,
       })),
-    [expensesData]
+    [expensesData],
   );
 
   const totalExpensesAmount = expenseRows.reduce(
     (s: number, e: any) => s + e.amount,
-    0
+    0,
   );
   const cashExpensesAmount = expenseRows
     .filter((e: any) => e.paymentMode === "CASH")
@@ -465,7 +467,7 @@ const BillingPage = () => {
       dateFrom: dailySummaryFilters.dateFrom,
       dateTo: dailySummaryFilters.dateTo,
     }),
-    [dailySummaryFilters]
+    [dailySummaryFilters],
   );
 
   const closingPaymentFilters: PaymentFilters = useMemo(
@@ -474,14 +476,14 @@ const BillingPage = () => {
       dateFrom: dailySummaryFilters.dateFrom,
       dateTo: dailySummaryFilters.dateTo,
     }),
-    [dailySummaryFilters]
+    [dailySummaryFilters],
   );
 
   const { data: posProducts, isLoading: isLoadingProducts } = useQuery({
     queryKey: ["billing-pos-products", { search: productSearch }],
     queryFn: () =>
       getPOSProductsApi(productSearch || undefined).then(
-        (res) => res.data.data
+        (res) => res.data.data,
       ),
     staleTime: 0,
   });
@@ -556,7 +558,7 @@ const BillingPage = () => {
   const closingPettyCash: PettyCashRow[] = useMemo(() => {
     const list = Array.isArray(closingPettyCashData)
       ? closingPettyCashData
-      : (closingPettyCashData as any)?.data ?? [];
+      : ((closingPettyCashData as any)?.data ?? []);
     return list.map((t: any) => ({
       id: t.id ?? t.txnNo,
       txnNo: t.txnNo,
@@ -594,7 +596,8 @@ const BillingPage = () => {
     const overdueDays =
       dueDateObj && dueDateObj < todayDate && balanceDue > 0
         ? Math.floor(
-            (todayDate.getTime() - dueDateObj.getTime()) / (1000 * 60 * 60 * 24)
+            (todayDate.getTime() - dueDateObj.getTime()) /
+              (1000 * 60 * 60 * 24),
           )
         : 0;
 
@@ -635,17 +638,7 @@ const BillingPage = () => {
         return "Split";
       })(),
       deliveryMode: "Counter",
-      date: new Date(inv.invoiceDate ?? inv.createdAt).toLocaleDateString(
-        "en-IN"
-      ),
-      dateRaw: inv.invoiceDate ?? inv.createdAt ?? null,
-      time: new Date(inv.invoiceDate ?? inv.createdAt).toLocaleTimeString(
-        "en-IN",
-        {
-          hour: "2-digit",
-          minute: "2-digit",
-        }
-      ),
+      ...getInvoiceDates(inv),
       notes: inv.notes ?? "",
       dueDate: dueDateObj ? dueDateObj.toLocaleDateString("en-IN") : null,
       dueDateRaw: inv.dueDate ?? null,
@@ -655,12 +648,12 @@ const BillingPage = () => {
 
   const invoices: Invoice[] = useMemo(
     () => (invoicesData?.data ?? []).map(mapInvoice),
-    [invoicesData]
+    [invoicesData],
   );
 
   const closingInvoices: Invoice[] = useMemo(
     () => (closingInvoicesData?.data ?? []).map(mapInvoice),
-    [closingInvoicesData]
+    [closingInvoicesData],
   );
 
   const detailedInvoice: Invoice | null = useMemo(() => {
@@ -679,19 +672,19 @@ const BillingPage = () => {
         amount: p.amount,
         mode: PAYMENT_MODE_LABEL[p.paymentMode] ?? p.paymentMode,
         date: new Date(p.paymentDate ?? p.createdAt).toLocaleDateString(
-          "en-IN"
+          "en-IN",
         ),
         time: new Date(p.paymentDate ?? p.createdAt).toLocaleTimeString(
           "en-IN",
           {
             hour: "2-digit",
             minute: "2-digit",
-          }
+          },
         ),
         reference: p.referenceId ?? "",
         notes: p.notes ?? "",
       })),
-    [paymentsData]
+    [paymentsData],
   );
 
   const closingPayments: PaymentEntry[] = useMemo(
@@ -705,19 +698,19 @@ const BillingPage = () => {
         amount: p.amount,
         mode: PAYMENT_MODE_LABEL[p.paymentMode] ?? p.paymentMode,
         date: new Date(p.paymentDate ?? p.createdAt).toLocaleDateString(
-          "en-IN"
+          "en-IN",
         ),
         time: new Date(p.paymentDate ?? p.createdAt).toLocaleTimeString(
           "en-IN",
           {
             hour: "2-digit",
             minute: "2-digit",
-          }
+          },
         ),
         reference: p.referenceId ?? "",
         notes: p.notes ?? "",
       })),
-    [closingPaymentsData]
+    [closingPaymentsData],
   );
 
   const filteredPayments: PaymentEntry[] = useMemo(() => {
@@ -727,7 +720,7 @@ const BillingPage = () => {
       (p) =>
         p.paymentNo?.toLowerCase().includes(q) ||
         p.customerName?.toLowerCase().includes(q) ||
-        p.invoiceNo?.toLowerCase().includes(q)
+        p.invoiceNo?.toLowerCase().includes(q),
     );
   }, [payments, paymentsSearch]);
 
@@ -773,7 +766,7 @@ const BillingPage = () => {
         depositJars: 0,
         depositCans: 0,
       })),
-    [outstandingData]
+    [outstandingData],
   );
 
   const totalOutstanding = outstandingData?.summary?.totalOutstanding ?? 0;
@@ -823,7 +816,7 @@ const BillingPage = () => {
     onError: (err: any) => {
       errorNotification(
         "Payment Failed",
-        err?.message ?? "Could not record payment"
+        err?.message ?? "Could not record payment",
       );
     },
   });
@@ -842,7 +835,7 @@ const BillingPage = () => {
     onError: (err: any) =>
       errorNotification(
         "Cancel Failed",
-        err?.message ?? "Could not cancel invoice"
+        err?.message ?? "Could not cancel invoice",
       ),
   });
 
@@ -852,7 +845,7 @@ const BillingPage = () => {
     onSuccess: (data) => {
       successNotification(
         "Invoice Deleted",
-        data?.message ?? "Stock restored and outstanding rolled back"
+        data?.message ?? "Stock restored and outstanding rolled back",
       );
       queryClient.invalidateQueries({ queryKey: ["billing-invoices"] });
       queryClient.invalidateQueries({ queryKey: ["billing-outstanding"] });
@@ -865,7 +858,7 @@ const BillingPage = () => {
     onError: (err: any) =>
       errorNotification(
         "Delete Failed",
-        err?.message ?? "Could not delete invoice"
+        err?.message ?? "Could not delete invoice",
       ),
   });
 
@@ -908,7 +901,7 @@ const BillingPage = () => {
         id: response.invoice.id,
         customerDbId: selectedCustomer?.isWalkIn
           ? null
-          : selectedCustomer?.id ?? null,
+          : (selectedCustomer?.id ?? null),
         invoiceNo: response.invoice.invoiceNumber,
         customerId: selectedCustomer!.customerId,
         customerName: selectedCustomer!.name,
@@ -932,27 +925,32 @@ const BillingPage = () => {
         balanceAmount: respBalance,
         extraPaymentCollected:
           response.extraPaymentCollected ?? lastExtraPayment,
-        outstandingAfter: Math.max(
-          0,
-          prevOutstanding -
-            (response.extraPaymentCollected ?? lastExtraPayment) +
-            respBalance
-        ),
+        previousOutstanding:
+          response.customerBalance?.previousOutstanding ?? prevOutstanding,
+        totalReceived:
+          response.customerBalance?.totalReceived ??
+          respPaid + (response.extraPaymentCollected ?? lastExtraPayment),
+        outstandingAfter:
+          response.customerBalance?.remainingOutstanding ??
+          Math.max(
+            0,
+            prevOutstanding -
+              (response.extraPaymentCollected ?? lastExtraPayment) +
+              respBalance,
+          ),
         status: mapStatusLocal(),
         paymentMode:
           paymentMode === "cash"
             ? "Cash"
             : paymentMode === "upi"
-            ? "UPI"
-            : paymentMode === "bank"
-            ? "Bank Transfer"
-            : paymentMode === "card"
-            ? "Card"
-            : "Credit",
+              ? "UPI"
+              : paymentMode === "bank"
+                ? "Bank Transfer"
+                : paymentMode === "card"
+                  ? "Card"
+                  : "Credit",
         deliveryMode: "Counter",
-        date: today,
-        dateRaw: new Date().toISOString(),
-        time: getCurrentTimeString(),
+        ...getInvoiceDates(response.invoice),
         notes,
         dueDate: dueDateRaw
           ? new Date(dueDateRaw).toLocaleDateString("en-IN")
@@ -962,6 +960,8 @@ const BillingPage = () => {
       };
 
       setGeneratedInvoice(newInvoice);
+      billDate.reset();
+      setCheckoutError("");
       setShowPaymentModal(false);
       setShowInvoiceSuccess(true);
 
@@ -969,8 +969,8 @@ const BillingPage = () => {
         successNotification(
           "Partial Payment Recorded",
           `${response.invoice.invoiceNumber} • Paid ${formatCurrency(
-            respPaid
-          )} • Balance ${formatCurrency(respBalance)}`
+            respPaid,
+          )} • Balance ${formatCurrency(respBalance)}`,
         );
       } else {
         successNotification("Invoice Created", response.invoice.invoiceNumber);
@@ -997,10 +997,13 @@ const BillingPage = () => {
     },
     onError: (err: any) => {
       setIsProcessing(false);
-      errorNotification(
-        "Checkout Failed",
-        err?.message ?? "Could not create invoice"
-      );
+      const message =
+        err?.response?.data?.message ??
+        err?.message ??
+        "Could not create invoice";
+      const detail = Array.isArray(message) ? message.join(" ") : message;
+      setCheckoutError(detail);
+      errorNotification("Checkout Failed", detail);
     },
   });
 
@@ -1028,7 +1031,14 @@ const BillingPage = () => {
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, cart.length]);
+  }, [
+    activeTab,
+    cart.length,
+    billDate.value,
+    selectedCustomer,
+    grandTotal,
+    serverCart?.walkInName,
+  ]);
 
   const tabs: TabDef[] = [
     {
@@ -1077,7 +1087,7 @@ const BillingPage = () => {
       walkInPhone: undefined,
     });
     setCustomers((prev) =>
-      prev.find((c) => c.id === customer.id) ? prev : [customer, ...prev]
+      prev.find((c) => c.id === customer.id) ? prev : [customer, ...prev],
     );
     successNotification("Customer Selected", customer.name);
   };
@@ -1125,6 +1135,11 @@ const BillingPage = () => {
   };
 
   const handleProcessPayment = () => {
+    const dateError = validateBillDate(billDate.resolveDate());
+    if (dateError) {
+      errorNotification("Check Bill Date", dateError);
+      return;
+    }
     if (!selectedCustomer) {
       errorNotification("No Customer", "Select a customer first (F2)");
       return;
@@ -1132,7 +1147,7 @@ const BillingPage = () => {
     if (selectedCustomer.isWalkIn && !serverCart?.walkInName) {
       errorNotification(
         "Walk-in Not Set",
-        "Click 'Set Walk-in' before proceeding"
+        "Click 'Set Walk-in' before proceeding",
       );
       return;
     }
@@ -1152,8 +1167,16 @@ const BillingPage = () => {
       amount: number;
       referenceId?: string;
     }[],
-    extraPayment?: number
+    extraPayment?: number,
   ) => {
+    if (isProcessing) return;
+    const invoiceDate = billDate.resolveDate();
+    const dateError = validateBillDate(invoiceDate);
+    if (dateError) {
+      setCheckoutError(dateError);
+      return;
+    }
+    setCheckoutError("");
     setIsProcessing(true);
     setLastExtraPayment(extraPayment || 0);
     setPrevOutstanding(selectedCustomer?.outstanding ?? 0);
@@ -1162,12 +1185,13 @@ const BillingPage = () => {
       const paidNow = splits.reduce((s, p) => s + p.amount, 0);
       const isPartial = paidNow < grandTotal;
       const finalDueDate = isPartial
-        ? dueDate ??
-          new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
+        ? (dueDate ??
+          new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString())
         : null;
       setLastDueDate(finalDueDate);
 
       checkoutMutation.mutate({
+        invoiceDate,
         payments: splits,
         dueDate: finalDueDate ?? undefined,
         extraPayment: extraPayment || undefined,
@@ -1178,12 +1202,13 @@ const BillingPage = () => {
     const isPartial = amountReceived > 0 && amountReceived < grandTotal;
     const finalDueDate =
       paymentMode === "credit" || isPartial
-        ? dueDate ??
-          new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
+        ? (dueDate ??
+          new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString())
         : null;
     setLastDueDate(finalDueDate);
 
     checkoutMutation.mutate({
+      invoiceDate,
       paymentMode: paymentMode.toUpperCase(),
       referenceId: reference || undefined,
       amountPaid: isPartial ? amountReceived : undefined,
@@ -1264,7 +1289,7 @@ const BillingPage = () => {
     if ((!paymentCustomer && !inv) || paymentAmount <= 0) {
       errorNotification(
         "Missing Fields",
-        "Select an invoice or customer and enter a valid amount"
+        "Select an invoice or customer and enter a valid amount",
       );
       return;
     }
@@ -1282,7 +1307,7 @@ const BillingPage = () => {
         onSuccess: () => {
           successNotification(
             "Payment Recorded",
-            formatCurrency(paymentAmount)
+            formatCurrency(paymentAmount),
           );
 
           setShowAddPayment(false);
@@ -1292,7 +1317,7 @@ const BillingPage = () => {
           setPaymentReference("");
           setPaymentNotes("");
         },
-      }
+      },
     );
   };
 
@@ -1307,10 +1332,10 @@ const BillingPage = () => {
         created.type === "RESIDENTIAL"
           ? "Residential"
           : created.type === "COMMERCIAL"
-          ? "Commercial"
-          : created.type === "INDUSTRIAL"
-          ? "Industrial"
-          : "Residential",
+            ? "Commercial"
+            : created.type === "INDUSTRIAL"
+              ? "Industrial"
+              : "Residential",
       status: "Active",
       outstanding: created.outstandingBalance ?? 0,
       address: [created.addressLine1, created.addressLine2, created.city]
@@ -1330,17 +1355,6 @@ const BillingPage = () => {
       invoiceType: "SALE",
     });
   };
-
-  const customerBalanceMap = useMemo(() => {
-    const map = new Map<string, { oldBalance: number; newBalance: number }>();
-    (dailySummary as any)?.customerBalances?.forEach((cb: any) => {
-      map.set(cb.customerId, {
-        oldBalance: cb.oldBalance,
-        newBalance: cb.newBalance,
-      });
-    });
-    return map;
-  }, [dailySummary]);
 
   return (
     <div className="min-h-screen space-y-10">
@@ -1371,6 +1385,20 @@ const BillingPage = () => {
 
         {activeTab === "pos" && (
           <POSTab
+            billDate={{
+              value: billDate.value,
+              today: billDate.today,
+              option: billDate.option,
+              error: billDate.error,
+              onOptionChange: (option) => {
+                billDate.setOption(option);
+                setCheckoutError("");
+              },
+              onDateChange: (value) => {
+                billDate.setCustomDate(value);
+                setCheckoutError("");
+              },
+            }}
             selectedCustomer={selectedCustomer}
             products={filteredProducts}
             isLoadingProducts={isLoadingProducts}
@@ -1511,7 +1539,6 @@ const BillingPage = () => {
             totalExpenses={totalExpensesAmount}
             cashExpenses={cashExpensesAmount}
             dayInvoices={closingInvoices}
-            customerBalances={customerBalanceMap}
             allPayments={closingPayments}
             pettyCashTransactions={closingPettyCash}
             selectedPayments={payments}
@@ -1552,6 +1579,9 @@ const BillingPage = () => {
           onCreated={handleCustomerCreated}
         />
         <PaymentModal
+          invoiceDate={billDate.value}
+          billDateError={billDate.error}
+          checkoutError={checkoutError}
           open={showPaymentModal}
           isProcessing={isProcessing}
           selectedCustomer={selectedCustomer}
@@ -1640,7 +1670,7 @@ const BillingPage = () => {
           paymentsPeriodLabel={
             paymentsDateRange?.[0] && paymentsDateRange?.[1]
               ? `${paymentsDateRange[0].format(
-                  "DD MMM YYYY"
+                  "DD MMM YYYY",
                 )} – ${paymentsDateRange[1].format("DD MMM YYYY")}`
               : undefined
           }

@@ -7,6 +7,7 @@ import {
   HiOutlineExclamationCircle,
 } from "react-icons/hi";
 import { Invoice } from "../../types/billing";
+import { formatRecordedOn } from "../../utils/billDate";
 import {
   formatCurrency,
   getCustomerTypeColor,
@@ -71,8 +72,9 @@ const InvoiceDetailDrawer: React.FC<Props> = ({
                 {invoice.invoiceNo}
               </div>
               <div className="text-[12px] text-gray-400 mt-0.5">
-                {invoice.date} · {invoice.time}
+                Bill date: {invoice.date}
               </div>
+              {invoice.createdAt && <div className="text-[11px] text-gray-500 mt-1">Recorded on: {formatRecordedOn(invoice.createdAt)}</div>}
             </div>
             <Tag
               color={getStatusConfig(invoice.status).color}

@@ -52,7 +52,7 @@ const GatePass: React.FC<Props> = ({ invoice }) => {
       {/* ── BILL META (no time-of-money stuff, just identity) ── */}
       <Row label="Bill No:" value={invoice.invoiceNo} />
       <Row label="Customer:" value={invoice.customerName} />
-      <Row label={`Bill Date: ${invoice.date}`} value={invoice.time} />
+      <Row label="Bill Date:" value={invoice.date} />
 
       <div style={{ borderTop: "1px dashed #000", margin: "6px 0" }} />
 

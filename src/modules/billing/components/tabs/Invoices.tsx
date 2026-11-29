@@ -158,7 +158,7 @@ const InvoicesTab: React.FC<Props> = ({
         <div>
           <div className="text-[13px] font-semibold text-gray-900">{no}</div>
           <div className="text-[11px] text-gray-400">
-            {r.date} · {r.time}
+            Bill date: {r.date}
           </div>
         </div>
       ),

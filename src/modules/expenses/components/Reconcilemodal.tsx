@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import {
   HiOutlineCheckCircle,
   HiOutlineExclamationCircle,
@@ -33,7 +33,7 @@ const ReconcileModal = ({
     control,
     handleSubmit,
     reset,
-    watch,
+    clearErrors,
     formState: { errors },
   } = useForm<ReconcileFormValues>({
     defaultValues: { physicalCash: "", notes: "" },
@@ -44,12 +44,17 @@ const ReconcileModal = ({
     reset({ physicalCash: "", notes: "" });
   }, [open, reset]);
 
-  const physicalCash = watch("physicalCash");
-  const physicalNum = Number(physicalCash) || 0;
+  const physicalCash = useWatch({ control, name: "physicalCash" });
+  const physicalNum = Number(physicalCash);
   const difference = physicalNum - systemBalance;
-  const hasCounted = physicalCash !== "" && physicalCash !== "0";
+  const hasCounted =
+    physicalCash.trim() !== "" && Number.isFinite(physicalNum) && physicalNum >= 0;
   const matches = hasCounted && difference === 0;
   const hasDiff = hasCounted && difference !== 0;
+
+  useEffect(() => {
+    if (!hasDiff) clearErrors("notes");
+  }, [hasDiff, clearErrors]);
 
   const handleFormSubmit = () => {
     onSubmit();
@@ -125,7 +130,9 @@ const ReconcileModal = ({
           errors={errors}
           rules={{
             required: "Cash count is required",
-            validate: (v: string) => Number(v) >= 0 || "Cannot be negative",
+            validate: (v: string) =>
+              (Number.isFinite(Number(v)) && Number(v) >= 0) ||
+              "Enter a valid, non-negative cash count",
           }}
         />
 
@@ -198,11 +205,15 @@ const ReconcileModal = ({
           }
           isrequired={hasDiff}
           errors={errors}
-          rules={
-            hasDiff
-              ? { required: "Note is required when there is a mismatch" }
-              : {}
-          }
+          rules={{
+            required: hasDiff
+              ? "Note is required when there is a mismatch"
+              : false,
+            validate: (value: string) =>
+              !hasDiff ||
+              value.trim().length > 0 ||
+              "Note is required when there is a mismatch",
+          }}
         />
       </div>
     </CustomModal>

@@ -1,4 +1,5 @@
 import authAxios from "../../../lib/axios";
+import { parseDayClosingReport } from "../utils/dayClosing";
 
 export interface POSProduct {
   id: string;
@@ -23,6 +24,7 @@ export interface CreateInvoiceItemPayload {
 }
 
 export interface CreateInvoicePayload {
+  invoiceDate?: string;
   invoiceType: "SALE" | "WALK_IN";
   customerId?: string;
   walkInName?: string;
@@ -102,7 +104,7 @@ export const getPOSProductsApi = (search?: string) =>
   });
 export const getCustomerPriceApi = (customerId: string, productId: string) => {
   return authAxios.get(
-    `/billing/pos/customer-price/${customerId}/${productId}`
+    `/billing/pos/customer-price/${customerId}/${productId}`,
   );
 };
 
@@ -148,6 +150,13 @@ export const getOutstandingApi = (filters: OutstandingFilters = {}) => {
 
 export const getDailySummaryApi = (filters: DailySummaryFilters = {}) => {
   return authAxios.get("/billing/daily-summary", { params: filters });
+};
+
+export const getDayClosingApi = async (filters: DailySummaryFilters = {}) => {
+  const response = await authAxios.get("/billing/day-closing", {
+    params: filters,
+  });
+  return parseDayClosingReport(response.data);
 };
 
 // ─── Export (all return Blob via responseType) ─────────────────────────────
@@ -196,7 +205,11 @@ export const addCartItemApi = (data: {
 
 export const updateCartItemApi = (
   itemId: string,
-  data: { quantity?: number; unitPrice?: number; resetToDefaultPrice?: boolean }
+  data: {
+    quantity?: number;
+    unitPrice?: number;
+    resetToDefaultPrice?: boolean;
+  },
 ) => {
   return authAxios.patch(`/billing/cart/items/${itemId}`, data);
 };
@@ -227,6 +240,7 @@ export const clearCartApi = () => {
 };
 
 export const checkoutApi = (data: {
+  invoiceDate?: string;
   dueDate?: string;
   paymentMode?: string;
   referenceId?: string;

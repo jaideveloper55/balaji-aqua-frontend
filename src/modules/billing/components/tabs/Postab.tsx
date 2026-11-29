@@ -5,8 +5,10 @@ import type { POSProduct } from "../../api/billing.api";
 import CustomerBar from "../pos/Customerbar";
 import ProductGrid from "../pos/Productgrid";
 import CartPanel from "../pos/Cartpanel";
+import type { BillDateControlProps } from "../pos/BillDateControl";
 
 interface Props {
+  billDate: BillDateControlProps;
   selectedCustomer: Customer | null;
   customerMode: CustomerMode;
   walkInName: string;
@@ -52,8 +54,8 @@ interface Props {
 
 const POSTab: React.FC<Props> = (p) => {
   return (
-    <div className="flex h-[calc(100dvh-130px)] min-h-0">
-      <div className="w-1/2 flex flex-col min-h-0 py-5 overflow-hidden border-r border-gray-100">
+    <div className="flex flex-col lg:flex-row lg:h-[calc(100dvh-130px)] min-h-0">
+      <div className="w-full lg:w-1/2 flex flex-col min-h-[420px] lg:min-h-0 py-5 overflow-hidden lg:border-r border-gray-100">
         <CustomerBar
           selectedCustomer={p.selectedCustomer}
           customerMode={p.customerMode}
@@ -104,6 +106,7 @@ const POSTab: React.FC<Props> = (p) => {
       </div>
 
       <CartPanel
+        billDate={p.billDate}
         cart={p.cart}
         selectedCustomer={p.selectedCustomer}
         notes={p.notes}

@@ -2,6 +2,7 @@ import React from "react";
 import { Invoice } from "../types/billing";
 import { formatCurrency } from "../utils/Helpers";
 import { COMPANY_INFO } from "../constants/Mockdata";
+import { formatBillDate, formatRecordedOn } from "../utils/billDate";
 
 interface Props {
   invoice: Invoice;
@@ -42,7 +43,17 @@ const ThermalReceipt: React.FC<Props> = ({ invoice }) => {
       {/* ── BILL META ── */}
       <Row label="Bill No:" value={invoice.invoiceNo} />
       <Row label="Customer:" value={invoice.customerName} />
-      <Row label={`Date: ${invoice.date}`} value={invoice.time} />
+      <Row
+        label="Bill date:"
+        value={
+          invoice.invoiceDate
+            ? formatBillDate(invoice.invoiceDate)
+            : invoice.date
+        }
+      />
+      {invoice.createdAt && (
+        <Row label="Recorded on:" value={formatRecordedOn(invoice.createdAt)} />
+      )}
 
       <div style={{ borderTop: "1px dashed #000", margin: "6px 0" }} />
 
@@ -109,6 +120,13 @@ const ThermalReceipt: React.FC<Props> = ({ invoice }) => {
 
       {/* ── PAYMENT (Tendered / Balance, exactly like Image 1) ── */}
 
+      {typeof invoice.previousOutstanding === "number" && (
+        <Row
+          label="Previous Due:"
+          value={invoice.previousOutstanding.toFixed(2)}
+        />
+      )}
+
       {(invoice.extraPaymentCollected ?? 0) > 0 && (
         <>
           <Row label="This Bill:" value={invoice.paidAmount.toFixed(2)} />
@@ -130,9 +148,10 @@ const ThermalReceipt: React.FC<Props> = ({ invoice }) => {
       >
         <span>TOTAL RECEIVED:</span>
         <span>
-          {(invoice.paidAmount + (invoice.extraPaymentCollected ?? 0)).toFixed(
-            2
-          )}
+          {(
+            invoice.totalReceived ??
+            invoice.paidAmount + (invoice.extraPaymentCollected ?? 0)
+          ).toFixed(2)}
         </span>
       </div>
 
@@ -142,13 +161,16 @@ const ThermalReceipt: React.FC<Props> = ({ invoice }) => {
       )}
 
       {/* Where the customer's account stands now */}
-      {typeof invoice.outstandingAfter === "number" &&
-        invoice.outstandingAfter > 0 && (
-          <Row
-            label="Total Due Now:"
-            value={invoice.outstandingAfter.toFixed(2)}
-          />
-        )}
+      {typeof invoice.outstandingAfter === "number" && (
+        <Row
+          label={
+            invoice.outstandingAfter < 0
+              ? "Account Credit:"
+              : "Remaining Account Due:"
+          }
+          value={Math.abs(invoice.outstandingAfter).toFixed(2)}
+        />
+      )}
 
       <div style={{ borderTop: "1px dashed #000", margin: "6px 0" }} />
       <div style={{ textAlign: "center", fontSize: "12px" }}>

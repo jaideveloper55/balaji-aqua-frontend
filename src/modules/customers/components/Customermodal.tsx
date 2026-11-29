@@ -28,6 +28,7 @@ import {
   successNotification,
 } from "../../../components/common/Notification";
 import CustomTextArea from "../../../components/common/Customtextarea";
+import { useOrgConfig } from "../../../config/OrgThemeContext";
 
 const TYPE_OPTS: { value: CustomerType; label: string }[] = [
   { value: "RESIDENTIAL", label: "Residential" },
@@ -71,6 +72,7 @@ const CustomerModal: React.FC<CustomerModalProps> = ({
   customer,
 }) => {
   const isEditMode = !!customer;
+  const { theme } = useOrgConfig();
   const [step, setStep] = useState(0);
   const [success, setSuccess] = useState(false);
   const [savedName, setSavedName] = useState("");
@@ -286,7 +288,11 @@ const CustomerModal: React.FC<CustomerModalProps> = ({
             type="primary"
             size="large"
             onClick={handleNext}
-            className="!flex !items-center !gap-1 !rounded-xl !bg-blue-600 hover:!bg-blue-700 !font-semibold"
+            className="!flex !items-center !gap-1 !rounded-xl !font-semibold"
+            style={{
+              backgroundColor: theme.primary,
+              borderColor: theme.primary,
+            }}
           >
             Next <HiOutlineArrowRight size={14} />
           </Button>
@@ -296,7 +302,12 @@ const CustomerModal: React.FC<CustomerModalProps> = ({
             size="large"
             loading={isSaving}
             onClick={handleFinalSubmit}
-            className="!flex !items-center !gap-1 !rounded-xl !bg-emerald-600 hover:!bg-emerald-700 !font-semibold !shadow-sm !shadow-emerald-200"
+            className="!flex !items-center !gap-1 !rounded-xl !font-semibold"
+            style={{
+              backgroundColor: theme.primary,
+              borderColor: theme.primary,
+              boxShadow: `0 4px 10px ${theme.primary}30`,
+            }}
           >
             <HiOutlineCheckCircle size={15} />
             {isEditMode ? "Save Changes" : "Create Customer"}
@@ -332,7 +343,15 @@ const CustomerModal: React.FC<CustomerModalProps> = ({
       closeOnEsc={!isSaving}
     >
       {/* Steps indicator */}
-      <div className="mb-6">
+      <div
+        className="mb-6"
+        style={
+          {
+            "--ant-color-primary": theme.primary,
+            "--ant-color-primary-hover": theme.primaryHover,
+          } as React.CSSProperties
+        }
+      >
         <Steps
           current={step}
           size="small"

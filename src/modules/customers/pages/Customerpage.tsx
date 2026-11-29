@@ -6,19 +6,24 @@ import {
   HiOutlineDownload,
 } from "react-icons/hi";
 import { useQuery } from "@tanstack/react-query";
+
 import CustomPageHeader from "../../../components/common/CustomPageHeader";
 import CustomerList from "../components/Customerlist";
 import CustomerDetail from "../components/Customerdetail";
 import CustomerModal from "../components/Customermodal";
+import CustomerExportDrawer from "../components/Customerexportdrawer";
+
 import { getCustomerApi } from "../api/customers.api";
 import type { Customer } from "../types/Customer";
-import CustomerExportDrawer from "../components/Customerexportdrawer";
+import { useOrgConfig } from "../../../config/OrgThemeContext";
 
 type CustomerView = { page: "list" } | { page: "detail"; customerId: string };
 
 const INITIAL_VIEW: CustomerView = { page: "list" };
 
 const CustomerPage = () => {
+  const { theme } = useOrgConfig();
+
   const [view, setView] = useState<CustomerView>(INITIAL_VIEW);
   const [createOpen, setCreateOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
@@ -41,8 +46,11 @@ const CustomerPage = () => {
   });
 
   const handleEdit = useCallback((id: string) => setEditCustomerId(id), []);
+
   const closeEditModal = useCallback(() => setEditCustomerId(null), []);
+
   const openCreate = useCallback(() => setCreateOpen(true), []);
+
   const closeCreate = useCallback(() => setCreateOpen(false), []);
 
   const handleCreateSuccess = useCallback(
@@ -52,9 +60,11 @@ const CustomerPage = () => {
     },
     [goToDetail]
   );
-  const handleEditSuccess = useCallback((_id: string) => {
-    setEditCustomerId(null);
-  }, []);
+
+  const handleEditSuccess = useCallback(
+    (_id: string) => setEditCustomerId(null),
+    []
+  );
 
   return (
     <Spin spinning={isEditLoading}>
@@ -63,7 +73,7 @@ const CustomerPage = () => {
           icon={<HiOutlineUsers className="text-white" size={20} />}
           title="Customer Management"
           subtitle="Manage your customer base and accounts"
-          iconBg="bg-blue-500"
+          iconBg={theme.activeBg}
           actions={
             view.page === "list" ? (
               <>
@@ -74,7 +84,12 @@ const CustomerPage = () => {
                 >
                   Export
                   {selectedCustomers.length > 0 && (
-                    <span className="ml-1.5 bg-blue-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                    <span
+                      className="ml-1.5 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                      style={{
+                        backgroundColor: theme.primary,
+                      }}
+                    >
                       {selectedCustomers.length}
                     </span>
                   )}
@@ -84,7 +99,12 @@ const CustomerPage = () => {
                   type="primary"
                   icon={<HiOutlineUserAdd size={15} />}
                   onClick={openCreate}
-                  className="!bg-blue-600 hover:!bg-blue-700 !rounded-xl !h-9 !font-semibold !shadow-sm !shadow-blue-200"
+                  className="!rounded-xl !h-9 !font-semibold"
+                  style={{
+                    backgroundColor: theme.primary,
+                    borderColor: theme.primary,
+                    boxShadow: `0 4px 10px ${theme.primary}30`,
+                  }}
                 >
                   Add Customer
                 </Button>

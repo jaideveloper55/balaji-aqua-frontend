@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   InputNumber,
   TimePicker,
@@ -38,6 +38,7 @@ import type { CreateEventOrderPayload } from "../types/Events";
 import { getCustomersApi } from "../../customers/api/customers.api";
 import type { EventOrder } from "../types/Events";
 import { getProductsApi } from "../../products/api/Products.api";
+import { getCustomerPriceApi } from "../../billing/api/billing.api";
 
 interface Props {
   open: boolean;
@@ -48,6 +49,7 @@ interface Props {
 }
 
 interface Line {
+  id: string;
   productId: string;
   productName: string;
   quantity: number;
@@ -176,6 +178,10 @@ const CreateEventModal = ({
   const [advancePaid, setAdvancePaid] = useState(0);
   const [securityDeposit, setSecurityDeposit] = useState(0);
   const [advanceMode, setAdvanceMode] = useState<AdvanceMode>("CASH");
+  const priceRequests = useRef(new Map<string, number>());
+  const editingPrices = useRef(new Set<string>());
+  const [pricingLines, setPricingLines] = useState<Set<string>>(new Set());
+  const [pricingError, setPricingError] = useState<string | null>(null);
 
   const [gstEnabled, setGstEnabled] = useState(true);
 
@@ -241,6 +247,7 @@ const CreateEventModal = ({
       if (initialData.items) {
         setLines(
           initialData.items.map((it) => ({
+            id: `${it.productId}-${Math.random().toString(36).slice(2)}`,
             productId: it.productId,
             productName: it.productName,
             quantity: it.quantity,
@@ -256,6 +263,10 @@ const CreateEventModal = ({
     if (!open) {
       reset();
       setLines([]);
+      priceRequests.current.clear();
+      editingPrices.current.clear();
+      setPricingLines(new Set());
+      setPricingError(null);
       setEventDate(null);
       setDeliveryTime(null);
       setPickupTime(null);
@@ -365,10 +376,47 @@ const CreateEventModal = ({
   };
 
   // ─── Line items ─────────────────────────────────────────────────────────
+  const fetchCustomerPrice = async (lineId: string, customerId: string, productId: string) => {
+    const requestId = (priceRequests.current.get(lineId) ?? 0) + 1;
+    priceRequests.current.set(lineId, requestId);
+    setPricingError(null);
+    setPricingLines((prev) => new Set(prev).add(lineId));
+    try {
+      const response = await getCustomerPriceApi(customerId, productId);
+      const body = response.data?.data ?? response.data;
+      const price = Number(body?.unitPrice ?? body?.price ?? body?.basePrice);
+      if (!Number.isFinite(price)) throw new Error("Price was not returned");
+      if (priceRequests.current.get(lineId) !== requestId || editingPrices.current.has(lineId)) return;
+      setLines((prev) => prev.map((line) =>
+        line.id === lineId && line.productId === productId && watch("customerId") === customerId
+          ? { ...line, unitPrice: price }
+          : line
+      ));
+    } catch {
+      if (priceRequests.current.get(lineId) === requestId) {
+        setPricingError("Could not refresh one or more customer prices. You can still enter a unit price manually.");
+      }
+    } finally {
+      if (priceRequests.current.get(lineId) === requestId) {
+        setPricingLines((prev) => { const next = new Set(prev); next.delete(lineId); return next; });
+      }
+    }
+  };
+
+  useEffect(() => {
+    const customerId = watch("customerId");
+    if (!customerId) return;
+    lines.forEach((line) => {
+      if (line.productId) void fetchCustomerPrice(line.id, customerId, line.productId);
+    });
+    // Customer changes reprice the current set of lines.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [watch("customerId"), lines.map((line) => `${line.id}:${line.productId}`).join("|")]);
+
   const addLine = () =>
     setLines((prev) => [
       ...prev,
-      { productId: "", productName: "", quantity: 1, unitPrice: 0 },
+      { id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, productId: "", productName: "", quantity: 1, unitPrice: 0 },
     ]);
 
   const updateLine = (idx: number, patch: Partial<Line>) =>
@@ -710,6 +758,8 @@ const CreateEventModal = ({
                                   productName: p.name,
                                   unitPrice: p.basePrice,
                                 });
+                                const customerId = watch("customerId");
+                                if (customerId) void fetchCustomerPrice(line.id, customerId, id);
                               }
                             }}
                             options={(() => {
@@ -753,11 +803,15 @@ const CreateEventModal = ({
                           className="w-full"
                           min={0}
                           value={line.unitPrice}
+                          onFocus={() => editingPrices.current.add(line.id)}
+                          onBlur={() => editingPrices.current.delete(line.id)}
                           onChange={(v) =>
                             updateLine(idx, { unitPrice: Number(v) || 0 })
                           }
                           prefix="₹"
+                          status={pricingError ? "warning" : undefined}
                         />
+                        {pricingLines.has(line.id) && <span className="text-xs text-slate-500">Updating price…</span>}
                       </div>
                       <div className="col-span-3 md:col-span-2 text-right font-semibold text-slate-800">
                         {formatINR(line.quantity * line.unitPrice)}
@@ -788,6 +842,7 @@ const CreateEventModal = ({
             </div>
 
             {/* Subtotal preview */}
+            {pricingError && <div role="status" className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{pricingError}</div>}
             {lines.length > 0 && (
               <div className="flex items-center justify-between bg-slate-50 rounded-xl px-4 py-3">
                 <div className="text-sm text-slate-600">
