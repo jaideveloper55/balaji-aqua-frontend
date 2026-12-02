@@ -67,3 +67,24 @@ export function getInvoiceDates(invoice: { invoiceDate?: string; createdAt?: str
       : "",
   };
 }
+
+/** Payment dates are calendar dates; the recorded time comes only from createdAt. */
+export function getPaymentDates(payment: { paymentDate?: string | null; createdAt?: string | null }) {
+  const paymentDateRaw = payment.paymentDate ?? payment.createdAt ?? "";
+  const paymentDate = new Date(paymentDateRaw.length === 10
+    ? `${paymentDateRaw}T12:00:00+05:30` : paymentDateRaw);
+  const recorded = payment.createdAt && /[T ]\d{2}:\d{2}/.test(payment.createdAt)
+    ? new Date(payment.createdAt) : null;
+  const hasRecordedTime = recorded !== null && !Number.isNaN(recorded.getTime());
+  return {
+    paymentDateRaw,
+    createdAt: payment.createdAt ?? undefined,
+    date: Number.isNaN(paymentDate.getTime()) ? "—" : paymentDate.toLocaleDateString("en-IN", {
+      timeZone: BUSINESS_TIME_ZONE,
+    }),
+    time: hasRecordedTime ? recorded.toLocaleTimeString("en-IN", {
+      timeZone: BUSINESS_TIME_ZONE, hour: "2-digit", minute: "2-digit",
+    }) : "",
+    recordedOn: hasRecordedTime ? formatRecordedOn(payment.createdAt) : "",
+  };
+}

@@ -87,7 +87,7 @@ const CustomInput = <T extends FieldValues>({
     <div className={`flex flex-col gap-1.5 ${className}`}>
       {label && (
         <label
-          htmlFor={label}
+          htmlFor={name}
           className="flex justify-start py-1 text-sm text-text-primary"
         >
           {label}

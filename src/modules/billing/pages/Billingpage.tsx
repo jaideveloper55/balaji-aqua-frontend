@@ -18,7 +18,7 @@ import {
 } from "../types/billing";
 import { formatCurrency, getTodayString } from "../utils/Helpers";
 import { useBillDate } from "../hooks/useBillDate";
-import { getInvoiceDates, validateBillDate } from "../utils/billDate";
+import { getInvoiceDates, getPaymentDates, validateBillDate } from "../utils/billDate";
 import PageHeader from "../components/PageHeader";
 import POSTab from "../components/tabs/Postab";
 import InvoicesTab from "../components/tabs/Invoices";
@@ -59,6 +59,9 @@ import {
   InvoiceFilters,
   OutstandingFilters,
   deleteInvoiceApi,
+  updatePaymentApi,
+  deletePaymentApi,
+  UpdatePaymentPayload,
 } from "../api/billing.api";
 import ThermalReceipt from "../components/ThermalReceipt";
 import GatePass from "../components/GatePass";
@@ -69,6 +72,8 @@ import {
   getPettyCashTransactionsApi,
 } from "../../expenses/api/Expenses.api";
 import DeleteInvoiceModal from "../components/modals/Deleteinvoicemodal";
+import PaymentActionModal, { PaymentActionTarget } from "../components/modals/PaymentActionModal";
+import { getPaymentSummary, paymentApiMessage } from "../utils/paymentActions";
 
 type ExportType = "invoices" | "payments" | "outstanding" | "summary";
 
@@ -159,13 +164,14 @@ const BillingPage = () => {
   const [showExport, setShowExport] = useState(false);
   const [correctTarget, setCorrectTarget] = useState<Invoice | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Invoice | null>(null);
+  const [paymentActionTarget, setPaymentActionTarget] = useState<PaymentActionTarget | null>(null);
+  const paymentActionInFlight = useRef(false);
   const [invoiceDateRange, setInvoiceDateRange] = useState<DateRange>(null);
   const [exportDefaultType, setExportDefaultType] =
     useState<ExportType>("invoices");
   const [generatedInvoice, setGeneratedInvoice] = useState<Invoice | null>(
     null,
   );
-  const [showInvoiceSuccess, setShowInvoiceSuccess] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [invoiceStatusFilter, setInvoiceStatusFilter] = useState("all");
   const [invoiceSearch, setInvoiceSearch] = useState("");
@@ -505,7 +511,7 @@ const BillingPage = () => {
     queryKey: ["billing-outstanding", outstandingApiFilters],
     queryFn: () =>
       getOutstandingApi(outstandingApiFilters).then((res) => res.data),
-    enabled: activeTab === "outstanding",
+    enabled: activeTab === "outstanding" || activeTab === "collection" || activeTab === "payments",
     staleTime: 1000 * 60,
   });
 
@@ -665,22 +671,17 @@ const BillingPage = () => {
     () =>
       (paymentsData?.data ?? []).map((p: any) => ({
         id: p.id,
+        paymentModeRaw: p.paymentMode,
+        invoiceId: p.invoiceId ?? p.invoice?.id ?? null,
+        canAdjustInvoiceTotal: p.canAdjustInvoiceTotal === true,
+        invoiceTotal: p.invoice?.totalAmount,
         paymentNo: p.paymentNumber,
         invoiceNo: p.invoiceLabel ?? p.invoice?.invoiceNumber ?? "—",
         customerId: p.customer?.customerCode ?? "",
         customerName: p.customer?.name ?? p.walkInName ?? "",
         amount: p.amount,
         mode: PAYMENT_MODE_LABEL[p.paymentMode] ?? p.paymentMode,
-        date: new Date(p.paymentDate ?? p.createdAt).toLocaleDateString(
-          "en-IN",
-        ),
-        time: new Date(p.paymentDate ?? p.createdAt).toLocaleTimeString(
-          "en-IN",
-          {
-            hour: "2-digit",
-            minute: "2-digit",
-          },
-        ),
+        ...getPaymentDates(p),
         reference: p.referenceId ?? "",
         notes: p.notes ?? "",
       })),
@@ -697,16 +698,7 @@ const BillingPage = () => {
         customerName: p.customer?.name ?? p.walkInName ?? "",
         amount: p.amount,
         mode: PAYMENT_MODE_LABEL[p.paymentMode] ?? p.paymentMode,
-        date: new Date(p.paymentDate ?? p.createdAt).toLocaleDateString(
-          "en-IN",
-        ),
-        time: new Date(p.paymentDate ?? p.createdAt).toLocaleTimeString(
-          "en-IN",
-          {
-            hour: "2-digit",
-            minute: "2-digit",
-          },
-        ),
+        ...getPaymentDates(p),
         reference: p.referenceId ?? "",
         notes: p.notes ?? "",
       })),
@@ -724,24 +716,7 @@ const BillingPage = () => {
     );
   }, [payments, paymentsSearch]);
 
-  const paymentsKpis = useMemo(() => {
-    const cash = filteredPayments
-      .filter((p) => p.mode === "Cash")
-      .reduce((s, p) => s + (p.amount || 0), 0);
-    const upi = filteredPayments
-      .filter((p) => p.mode === "UPI")
-      .reduce((s, p) => s + (p.amount || 0), 0);
-    const bank = filteredPayments
-      .filter((p) => p.mode === "Bank Transfer")
-      .reduce((s, p) => s + (p.amount || 0), 0);
-    return {
-      cash,
-      upi,
-      bank,
-      total: cash + upi + bank,
-      count: filteredPayments.length,
-    };
-  }, [filteredPayments]);
+  const paymentsKpis = getPaymentSummary(paymentsData);
 
   const todaySummaryData = paymentsData?.todaySummary ?? {};
   const todayTotal = todaySummaryData?.total ?? 0;
@@ -800,6 +775,61 @@ const BillingPage = () => {
   }, [invoices, invoicesData]);
 
   // ─── Mutations ───────────────────────────────────────────────────────────────
+  const paymentActionMutation = useMutation({
+    mutationFn: async ({ target, data }: { target: PaymentActionTarget; data?: UpdatePaymentPayload }) => {
+      if (useAuthStore.getState().user?.role !== "SUPER_ADMIN") {
+        throw new Error("Only Super Admins can edit or delete payments.");
+      }
+      if (!target.payment.id || (target.action === "edit" && !data)) {
+        throw new Error("Payment details are missing. Please reopen the payment.");
+      }
+      const response = target.action === "delete"
+        ? await deletePaymentApi(target.payment.id)
+        : await updatePaymentApi(target.payment.id, data!);
+      if (response.data?.success === false) {
+        throw new Error(paymentApiMessage(response.data, "The payment could not be changed."));
+      }
+      return response.data;
+    },
+    onSuccess: (data, { target }) => {
+      const deleted = target.action === "delete";
+      successNotification(
+        deleted ? (data?.invoiceId ? "Sale deleted" : "Payment deleted") : "Payment updated",
+        paymentApiMessage(data, deleted ? "Payment deleted successfully" : "Payment updated successfully"),
+      );
+      setPaymentActionTarget(null);
+      // Payment corrections affect invoice balances, collection totals and customer ledgers.
+      for (const key of [
+        "billing-payments", "billing-outstanding", "billing-invoices", "billing-invoice",
+        "billing-daily-summary", "billing-closing-invoices", "billing-closing-payments",
+        "billing-day-closing", "billing-invoices-for-payment", "billing-payment-customers",
+        "getCustomers", "getCustomer", "getCustomerDetail", "getCustomerStats", "getLedger",
+        "invoice-by-ref", "dashboard-summary", "billing-pos-products",
+        "getProducts", "getProductStats", "getProductAlerts", "inventory-stock", "inventory-summary",
+      ]) {
+        void queryClient.invalidateQueries({ queryKey: [key] });
+      }
+    },
+    onError: (error: unknown, { target }) => {
+      errorNotification(
+        target.action === "delete" ? "Could not delete payment" : "Could not update payment",
+        paymentApiMessage(error, "Please try again."),
+      );
+    },
+    onSettled: () => { paymentActionInFlight.current = false; },
+  });
+
+  const openPaymentAction = (payment: PaymentEntry, action: PaymentActionTarget["action"]) => {
+    if (useAuthStore.getState().user?.role !== "SUPER_ADMIN" || paymentActionInFlight.current) return;
+    setPaymentActionTarget({ payment, action });
+  };
+
+  const submitPaymentAction = (data?: UpdatePaymentPayload) => {
+    if (!paymentActionTarget || paymentActionInFlight.current) return;
+    paymentActionInFlight.current = true;
+    paymentActionMutation.mutate({ target: paymentActionTarget, data });
+  };
+
   const createPaymentMutation = useMutation({
     mutationKey: ["createPayment"],
     mutationFn: (data: Parameters<typeof createPaymentApi>[0]) =>
@@ -963,7 +993,6 @@ const BillingPage = () => {
       billDate.reset();
       setCheckoutError("");
       setShowPaymentModal(false);
-      setShowInvoiceSuccess(true);
 
       if (response.invoice.status === "PARTIAL") {
         successNotification(
@@ -985,6 +1014,10 @@ const BillingPage = () => {
       setWalkInName("");
       setWalkInPhone("");
       setAmountReceived(0);
+      setCart([]);
+      setServerCart(null);
+      setNotes("");
+      setLastDueDate(null);
 
       queryClient.invalidateQueries({ queryKey: ["billing-pos-products"] });
       queryClient.invalidateQueries({ queryKey: ["billing-invoices"] });
@@ -1222,34 +1255,6 @@ const BillingPage = () => {
     setTimeout(() => window.print(), 300);
   };
 
-  const handleShare = async () => {
-    if (!generatedInvoice) return;
-    const text = `Invoice ${generatedInvoice.invoiceNo}\n${
-      generatedInvoice.customerName
-    }\nAmount: ${formatCurrency(generatedInvoice.grandTotal)}\nDate: ${
-      generatedInvoice.date
-    }`;
-    try {
-      await navigator.clipboard.writeText(text);
-      successNotification("Copied", "Invoice details copied");
-    } catch {
-      errorNotification("Share Failed", "Could not copy to clipboard");
-    }
-  };
-
-  const handleNewSale = () => {
-    queryClient.invalidateQueries({ queryKey: ["billing-cart"] });
-    setSelectedCustomer(null);
-    setNotes("");
-    setAmountReceived(0);
-    setWalkInName("");
-    setWalkInPhone("");
-    setCustomerMode("existing");
-    setShowInvoiceSuccess(false);
-    setGeneratedInvoice(null);
-    setLastDueDate(null);
-  };
-
   const handleViewInvoice = (inv: Invoice) => {
     setSelectedInvoice(inv);
     setShowInvoiceDetail(true);
@@ -1427,8 +1432,6 @@ const BillingPage = () => {
             gstAmount={gstAmount}
             grandTotal={grandTotal}
             totalItems={totalItems}
-            showInvoiceSuccess={showInvoiceSuccess}
-            generatedInvoice={generatedInvoice}
             onUpdateQty={updateQuantity}
             onSetQty={setQuantity}
             onRemove={removeFromCart}
@@ -1438,9 +1441,6 @@ const BillingPage = () => {
               updateCartSettingsMutation.mutate({ discount: amount })
             }
             onPay={handleProcessPayment}
-            onPrint={() => handlePrint(generatedInvoice ?? undefined)}
-            onShare={handleShare}
-            onNewSale={handleNewSale}
             onIncludeGSTChange={(enabled) =>
               updateCartSettingsMutation.mutate({ gstEnabled: enabled })
             }
@@ -1496,6 +1496,19 @@ const BillingPage = () => {
             onDateRangeChange={setPaymentsDateRange}
             onAddPayment={() => setShowAddPayment(true)}
             onExport={() => openExport("payments")}
+            userRole={user?.role}
+            onEdit={(payment) => openPaymentAction(payment, "edit")}
+            onDelete={(payment) => openPaymentAction(payment, "delete")}
+          />
+        )}
+
+        {user?.role === "SUPER_ADMIN" && paymentActionTarget && (
+          <PaymentActionModal
+            target={paymentActionTarget}
+            isPending={paymentActionMutation.isPending}
+            onClose={() => { if (!paymentActionInFlight.current) setPaymentActionTarget(null); }}
+            onSave={submitPaymentAction}
+            onDelete={() => submitPaymentAction()}
           />
         )}
 

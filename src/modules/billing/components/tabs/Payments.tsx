@@ -9,6 +9,8 @@ import {
   HiOutlineCreditCard,
   HiOutlineDownload,
   HiOutlineSearch,
+  HiOutlinePencilAlt,
+  HiOutlineTrash,
 } from "react-icons/hi";
 import { HiMiniQrCode, HiBuildingLibrary, HiBanknotes } from "react-icons/hi2";
 import { formatCurrency } from "../../utils/Helpers";
@@ -32,6 +34,9 @@ interface Props {
   onDateRangeChange: (range: DateRange) => void;
   onAddPayment: () => void;
   onExport: () => void;
+  userRole?: string;
+  onEdit: (payment: PaymentEntry) => void;
+  onDelete: (payment: PaymentEntry) => void;
 }
 
 const PaymentsTab: React.FC<Props> = ({
@@ -49,6 +54,9 @@ const PaymentsTab: React.FC<Props> = ({
   onDateRangeChange,
   onAddPayment,
   onExport,
+  userRole,
+  onEdit,
+  onDelete,
 }) => {
   const {
     control,
@@ -84,14 +92,14 @@ const PaymentsTab: React.FC<Props> = ({
     {
       title: "Payment",
       dataIndex: "paymentNo",
-      width: 150,
+      width: 180,
       render: (no: string, r) => (
         <div>
           <div className="font-mono text-[13px] font-semibold text-gray-800">
             {no}
           </div>
           <div className="text-[11px] text-gray-400">
-            {r.date} · {r.time}
+            {r.date}{r.time && ` · ${r.time}`}
           </div>
         </div>
       ),
@@ -157,6 +165,28 @@ const PaymentsTab: React.FC<Props> = ({
         ),
     },
   ];
+
+  if (userRole === "SUPER_ADMIN") {
+    columns.push({
+      title: "Actions",
+      key: "actions",
+      width: 170,
+      align: "center",
+      fixed: "right",
+      render: (_, payment) => (
+        <div className="flex items-center justify-center gap-1.5 py-1">
+          <button type="button" onClick={() => onEdit(payment)} aria-label={`Edit payment ${payment.paymentNo}`}
+            title="Edit payment" className="inline-flex items-center gap-1.5 rounded-lg border border-blue-100 bg-blue-50 px-2.5 py-2 text-xs font-semibold text-blue-700 transition hover:border-blue-200 hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+            <HiOutlinePencilAlt aria-hidden="true" className="h-4 w-4" /> Edit
+          </button>
+          <button type="button" onClick={() => onDelete(payment)} aria-label={`Delete payment ${payment.paymentNo}`}
+            title="Delete payment" className="inline-flex items-center gap-1.5 rounded-lg border border-red-100 bg-red-50 px-2.5 py-2 text-xs font-semibold text-red-600 transition hover:border-red-200 hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500">
+            <HiOutlineTrash aria-hidden="true" className="h-4 w-4" /> Delete
+          </button>
+        </div>
+      ),
+    });
+  }
 
   const MODES = [
     { value: "all", label: "All" },
@@ -296,6 +326,7 @@ const PaymentsTab: React.FC<Props> = ({
           dataSource={payments}
           columns={columns}
           rowKey="id"
+          scroll={{ x: userRole === "SUPER_ADMIN" ? 980 : 810 }}
           pagination={{ pageSize: 10, size: "small" }}
           size="small"
         />

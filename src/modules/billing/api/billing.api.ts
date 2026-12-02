@@ -46,6 +46,15 @@ export interface CreatePaymentPayload {
   paymentDate?: string;
 }
 
+export type UpdatePaymentPayload = Pick<
+  CreatePaymentPayload,
+  "amount" | "referenceId" | "notes"
+> & {
+  paymentMode: Exclude<CreatePaymentPayload["paymentMode"], "CREDIT"> | "CARD";
+  paymentDate: string;
+  adjustInvoiceTotal?: boolean;
+};
+
 export interface InvoiceFilters {
   page?: number;
   limit?: number;
@@ -139,6 +148,12 @@ export const createPaymentApi = (data: CreatePaymentPayload) => {
 export const getPaymentsApi = (filters: PaymentFilters = {}) => {
   return authAxios.get("/billing/payments", { params: filters });
 };
+
+export const updatePaymentApi = (id: string, data: UpdatePaymentPayload) =>
+  authAxios.patch(`/billing/payments/${encodeURIComponent(id)}`, data);
+
+export const deletePaymentApi = (id: string) =>
+  authAxios.delete(`/billing/payments/${encodeURIComponent(id)}`);
 
 // ─── Outstanding ──────────────────────────────────────────────────────────
 

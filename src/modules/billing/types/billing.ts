@@ -107,6 +107,13 @@ export interface Invoice {
 
 export interface PaymentEntry {
   id: string;
+  invoiceId?: string | null;
+  canAdjustInvoiceTotal?: boolean;
+  invoiceTotal?: number;
+  createdAt?: string;
+  recordedOn?: string;
+  paymentDateRaw?: string;
+  paymentModeRaw?: string;
   paymentNo: string;
   invoiceNo: string;
   customerId: string;

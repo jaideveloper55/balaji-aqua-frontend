@@ -12,9 +12,8 @@ import {
 } from "react-icons/hi";
 
 import { formatCurrency } from "../../utils/Helpers";
-import { CartItem, Customer, Invoice } from "../../types/billing";
+import { CartItem, Customer } from "../../types/billing";
 import BillDateControl, { type BillDateControlProps } from "./BillDateControl";
-import { formatRecordedOn } from "../../utils/billDate";
 
 interface Props {
   billDate: BillDateControlProps;
@@ -27,8 +26,6 @@ interface Props {
   gstAmount: number;
   grandTotal: number;
   totalItems: number;
-  showInvoiceSuccess: boolean;
-  generatedInvoice: Invoice | null;
   onUpdateRate: (id: string, rate: number) => void;
   onResetRate: (id: string) => void;
   onUpdateQty: (id: string, delta: number) => void;
@@ -38,18 +35,10 @@ interface Props {
   onNotesChange: (v: string) => void;
   onDiscountChange: (v: number) => void;
   onPay: () => void;
-  onPrint: () => void;
-  onShare: () => void;
-  onNewSale: () => void;
 }
 
 const CartPanel: React.FC<Props> = ({
   billDate,
-  showInvoiceSuccess,
-  generatedInvoice,
-  onPrint,
-  onShare,
-  onNewSale,
   cart,
   selectedCustomer,
   notes,
@@ -194,7 +183,7 @@ const CartPanel: React.FC<Props> = ({
             />
           )}
         </div>
-        {(cart.length > 0 || billDate.option !== "today") && !showInvoiceSuccess && (
+        {(cart.length > 0 || billDate.option !== "today") && (
           <button
             onClick={onClearCart}
             className="text-[11px] text-red-400 hover:text-red-600 font-medium"
@@ -204,20 +193,6 @@ const CartPanel: React.FC<Props> = ({
         )}
       </div>
 
-      {showInvoiceSuccess && generatedInvoice ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-8 text-center" role="status">
-          <div className="rounded-full bg-emerald-50 px-4 py-3 text-emerald-700">✓ Invoice created</div>
-          <h3 className="text-lg font-semibold text-gray-900">{generatedInvoice.invoiceNo}</h3>
-          <p className="text-sm text-gray-700">Bill date: {generatedInvoice.date}</p>
-          {generatedInvoice.createdAt && <p className="text-xs text-gray-500">Recorded on: {formatRecordedOn(generatedInvoice.createdAt)}</p>}
-          <p className="text-xl font-bold text-emerald-600">{formatCurrency(generatedInvoice.grandTotal)}</p>
-          <div className="flex flex-wrap justify-center gap-2 mt-2">
-            <button type="button" onClick={onPrint} className="rounded-lg border border-gray-200 px-4 py-2 text-sm focus-visible:ring-2 focus-visible:ring-blue-500">Print receipt</button>
-            <button type="button" onClick={onShare} className="rounded-lg border border-gray-200 px-4 py-2 text-sm focus-visible:ring-2 focus-visible:ring-blue-500">Share</button>
-            <button type="button" onClick={onNewSale} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 focus-visible:ring-2 focus-visible:ring-blue-500">New sale</button>
-          </div>
-        </div>
-      ) : <>
       <BillDateControl {...billDate} />
 
       {/* Cart Items / Empty State */}
@@ -333,7 +308,6 @@ const CartPanel: React.FC<Props> = ({
           </div>
         </div>
       )}
-      </>}
     </div>
   );
 };

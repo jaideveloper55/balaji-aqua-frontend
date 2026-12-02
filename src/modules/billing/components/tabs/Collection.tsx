@@ -407,8 +407,7 @@ const CollectionTab: React.FC<Props> = ({
         <div className="text-[11px] text-gray-500">
           <div>{pay.invoiceNo ?? "—"}</div>
           <div className="text-gray-400">
-            {pay.date ? `${pay.date} ` : ""}
-            {pay.time ?? ""}
+            {pay.date || "—"}{pay.time && ` · ${pay.time}`}
           </div>
         </div>
       ),

@@ -1,6 +1,6 @@
 import React, { RefObject } from "react";
 import { Spin, Switch } from "antd";
-import { CartItem, Customer, CustomerMode, Invoice } from "../../types/billing";
+import { CartItem, Customer, CustomerMode } from "../../types/billing";
 import type { POSProduct } from "../../api/billing.api";
 import CustomerBar from "../pos/Customerbar";
 import ProductGrid from "../pos/Productgrid";
@@ -37,8 +37,6 @@ interface Props {
   gstAmount: number;
   grandTotal: number;
   totalItems: number;
-  showInvoiceSuccess: boolean;
-  generatedInvoice: Invoice | null;
   onUpdateQty: (id: string, delta: number) => void;
   onSetQty: (id: string, qty: number) => void;
   onRemove: (id: string) => void;
@@ -46,9 +44,6 @@ interface Props {
   onNotesChange: (v: string) => void;
   onDiscountChange: (v: number) => void;
   onPay: () => void;
-  onPrint: () => void;
-  onShare: () => void;
-  onNewSale: () => void;
   onIncludeGSTChange: (v: boolean) => void;
 }
 
@@ -116,8 +111,6 @@ const POSTab: React.FC<Props> = (p) => {
         gstAmount={p.gstAmount}
         grandTotal={p.grandTotal}
         totalItems={p.totalItems}
-        showInvoiceSuccess={p.showInvoiceSuccess}
-        generatedInvoice={p.generatedInvoice}
         onUpdateRate={p.onUpdateRate}
         onResetRate={p.onResetRate}
         onUpdateQty={p.onUpdateQty}
@@ -127,9 +120,6 @@ const POSTab: React.FC<Props> = (p) => {
         onNotesChange={p.onNotesChange}
         onDiscountChange={p.onDiscountChange}
         onPay={p.onPay}
-        onPrint={p.onPrint}
-        onShare={p.onShare}
-        onNewSale={p.onNewSale}
       />
     </div>
   );
