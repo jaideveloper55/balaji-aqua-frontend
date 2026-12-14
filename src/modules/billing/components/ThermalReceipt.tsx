@@ -10,6 +10,8 @@ interface Props {
 
 const ThermalReceipt: React.FC<Props> = ({ invoice }) => {
   const totalQty = invoice.items.reduce((sum, item) => sum + item.qty, 0);
+  const customerGstNumber = invoice.customerGstNumber?.trim();
+  const showGstNumbers = !!customerGstNumber && invoice.customerType !== "Walk-in";
 
   return (
     <div
@@ -36,6 +38,24 @@ const ThermalReceipt: React.FC<Props> = ({ invoice }) => {
       <div style={{ textAlign: "center", fontSize: "11px" }}>
         Phone : {COMPANY_INFO.phone}
       </div>
+      {showGstNumbers && (
+        <div
+          style={{
+            textAlign: "center",
+            marginTop: "6px",
+            padding: "5px 3px",
+            border: "1px solid #000",
+            borderRadius: "4px",
+          }}
+        >
+          <div style={{ fontSize: "10px", letterSpacing: "1px" }}>
+            COMPANY GSTIN
+          </div>
+          <div style={{ fontSize: "12px", fontWeight: 700, whiteSpace: "nowrap" }}>
+            {COMPANY_INFO.gstNumber}
+          </div>
+        </div>
+      )}
 
       {/* A dashed line = the perforated divider look on thermal paper */}
       <div style={{ borderTop: "1px dashed #000", margin: "6px 0" }} />
@@ -43,8 +63,8 @@ const ThermalReceipt: React.FC<Props> = ({ invoice }) => {
       {/* ── BILL META ── */}
       <Row label="Bill No:" value={invoice.invoiceNo} />
       <Row label="Customer:" value={invoice.customerName} />
-      {invoice.customerGstNumber && invoice.customerType !== "Walk-in" && (
-        <Row label="Customer GSTIN:" value={invoice.customerGstNumber} />
+      {showGstNumbers && (
+        <Row label="Customer GSTIN:" value={customerGstNumber!} />
       )}
       <Row
         label="Bill date:"

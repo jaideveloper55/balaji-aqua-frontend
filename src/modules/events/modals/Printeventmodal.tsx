@@ -27,6 +27,7 @@ const DEFAULT_COMPANY: Company = {
   address: COMPANY_INFO.address,
   phone: COMPANY_INFO.phone,
   email: COMPANY_INFO.email,
+  gstNumber: COMPANY_INFO.gstNumber,
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -75,16 +76,17 @@ const PrintEventModal = ({ event, open, onClose, company }: Props) => {
       <div style={{ textAlign: "center", fontSize: "12px" }}>
         Phone : {co.phone}
       </div>
-      {co.gstNumber && (
-        <div style={{ textAlign: "center", fontSize: "12px" }}>
-          GSTIN : {co.gstNumber}
+      {event.gstEnabled && co.gstNumber && (
+        <div style={{ textAlign: "center", marginTop: "8px", padding: "6px 4px", border: "1px solid #000", borderRadius: "4px" }}>
+          <div style={{ fontSize: "10px", letterSpacing: "1px" }}>COMPANY GSTIN</div>
+          <div style={{ fontSize: "13px", fontWeight: 700, whiteSpace: "nowrap" }}>{co.gstNumber}</div>
         </div>
       )}
 
       <div style={{ borderTop: "1px dashed #000", margin: "6px 0" }} />
 
       <div style={{ textAlign: "center", fontWeight: 700, fontSize: "14px" }}>
-        EVENT ORDER
+        {event.gstEnabled ? "EVENT ORDER · GST RECEIPT" : "EVENT ORDER"}
       </div>
       <Row label="Event No:" value={event.eventNumber} />
       <Row label="Event:" value={event.eventName} />
@@ -130,7 +132,7 @@ const PrintEventModal = ({ event, open, onClose, company }: Props) => {
         <span style={{ flex: 2 }}>Item</span>
         <span style={{ flex: 1, textAlign: "right" }}>Qty</span>
         <span style={{ flex: 1.2, textAlign: "right" }}>Rate</span>
-        <span style={{ flex: 1.4, textAlign: "right" }}>Amt</span>
+        <span style={{ flex: 1.4, textAlign: "right" }}>Amount</span>
       </div>
       <div style={{ borderTop: "1px solid #000", margin: "3px 0" }} />
 
@@ -152,10 +154,8 @@ const PrintEventModal = ({ event, open, onClose, company }: Props) => {
 
       <div style={{ borderTop: "1px dashed #000", margin: "6px 0" }} />
 
-      <Row
-        label={`Total Qty: ${totalQty}`}
-        value={`Sub: ${formatINR(event.subtotal)}`}
-      />
+      <Row label="Total quantity" value={String(totalQty)} />
+      <Row label="Subtotal" value={formatINR(event.subtotal)} />
 
       {event.discount > 0 && (
         <Row label="Discount" value={`- ${formatINR(event.discount)}`} />
@@ -308,10 +308,12 @@ const Row: React.FC<{ label: string; value: string }> = ({ label, value }) => (
       display: "flex",
       justifyContent: "space-between",
       fontSize: "12px",
+      gap: "8px",
+      alignItems: "baseline",
     }}
   >
-    <span>{label}</span>
-    <span>{value}</span>
+    <span style={{ flexShrink: 0 }}>{label}</span>
+    <span style={{ textAlign: "right", overflowWrap: "anywhere", minWidth: 0 }}>{value}</span>
   </div>
 );
 

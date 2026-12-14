@@ -185,7 +185,7 @@ const CreateEventModal = ({
   const [pricingLines, setPricingLines] = useState<Set<string>>(new Set());
   const [pricingError, setPricingError] = useState<string | null>(null);
 
-  const [gstEnabled, setGstEnabled] = useState(true);
+  const [gstEnabled, setGstEnabled] = useState(false);
 
   const stepIndex = STEPS.findIndex((s) => s.key === currentStep);
   const isLastStep = stepIndex === STEPS.length - 1;
@@ -239,7 +239,7 @@ const CreateEventModal = ({
       if (initialData.pickupTime)
         setPickupTime(dayjs(`2000-01-01T${initialData.pickupTime}`));
       setDiscount(initialData.discount ?? 0);
-      setGstEnabled(initialData.gstEnabled ?? true);
+      setGstEnabled(initialData.gstEnabled ?? false);
 
       // Same class of bug as advancePaid/securityDeposit below — `lines`
       // lives in plain useState, completely outside the form, so reset()
@@ -273,6 +273,7 @@ const CreateEventModal = ({
       setDeliveryTime(null);
       setPickupTime(null);
       setDiscount(0);
+      setGstEnabled(false);
       setAdvancePaid(0);
       setSecurityDeposit(0);
       setCurrentStep("event");
