@@ -19,7 +19,7 @@ const CustomTabs: React.FC<CustomTabsProps> = ({
   items,
   activeKey,
   onChange,
-  accentColor = "#2563eb",
+  accentColor = "var(--brand-primary)",
   className = "",
 }) => {
   const activeIndex = items.findIndex((t) => t.key === activeKey);

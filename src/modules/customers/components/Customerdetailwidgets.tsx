@@ -52,7 +52,7 @@ export const Metric: React.FC<MetricProps> = ({
       <div className="flex flex-col items-center gap-2.5 py-5 px-4">
         <div
           className="w-11 h-11 rounded-xl flex items-center justify-center transition-transform duration-300 group-hover:scale-110"
-          style={{ backgroundColor: `${color}15`, color }}
+          style={{ backgroundColor: `color-mix(in srgb, ${color} 8%, transparent)`, color }}
         >
           {icon}
         </div>

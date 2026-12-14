@@ -7,6 +7,7 @@ export interface POSProduct {
   sku: string;
   basePrice: number;
   stock: number;
+  reserved: number;
   unit: string;
   status: string;
   category: {

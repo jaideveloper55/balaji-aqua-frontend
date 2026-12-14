@@ -26,6 +26,7 @@ import type {
   UpdateProductPayload,
   ProductFormValues,
 } from "../types/Product";
+import { useOrgConfig } from "../../../config/OrgThemeContext";
 import { UNIT_OPTIONS, GST_OPTIONS } from "../types/Product";
 import { getCategoriesApi } from "../api/Categories.api";
 import { createProductApi, updateProductApi } from "../api/Products.api";
@@ -80,7 +81,7 @@ const EMPTY_VALUES: ProductFormValues = {
   categoryId: "",
   unit: "PCS",
   basePrice: "",
-  gstRate: 18,
+  gstRate: 0,
   costPrice: "",
   stock: "",
   minStock: "",
@@ -112,6 +113,7 @@ const ProductModal: React.FC<ProductModalProps> = ({
   unitLabel,
   sku,
 }) => {
+  const { gstRate, fixedProductGst } = useOrgConfig();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -174,18 +176,24 @@ const ProductModal: React.FC<ProductModalProps> = ({
 
   const loading = createMutation.isPending || updateMutation.isPending;
 
+  const formDefaults = useMemo(() => ({
+    ...EMPTY_VALUES,
+    ...defaultValues,
+    gstRate: fixedProductGst ? gstRate : defaultValues?.gstRate ?? gstRate,
+  }), [defaultValues, fixedProductGst, gstRate]);
+
   const {
     control,
     handleSubmit,
     reset,
     formState: { errors, isDirty },
   } = useForm<ProductFormValues>({
-    defaultValues: { ...EMPTY_VALUES, ...defaultValues },
+    defaultValues: formDefaults,
   });
 
   useEffect(() => {
-    if (open) reset({ ...EMPTY_VALUES, ...defaultValues });
-  }, [open, defaultValues, reset]);
+    if (open) reset(formDefaults);
+  }, [open, formDefaults, reset]);
 
   // ─── Categories ───────────────────────────────────────────────────────────
   const rawCategories: any[] = Array.isArray(categoriesResponse)
@@ -221,7 +229,7 @@ const ProductModal: React.FC<ProductModalProps> = ({
     description: data.description || undefined,
     basePrice: Number(data.basePrice) || 0,
     costPrice: Number(data.costPrice) || 0,
-    gstRate: Number(data.gstRate) || 0,
+    gstRate: fixedProductGst ? gstRate : Number(data.gstRate) || 0,
     ...(isCreate ? { stock: Number(data.stock) || 0 } : {}),
     minStock: Number(data.minStock) || 0,
   });
@@ -414,9 +422,9 @@ const ProductModal: React.FC<ProductModalProps> = ({
               errors={errors}
               label="GST Rate"
               placeholder="Select GST %"
-              options={GST_OPTIONS}
+              options={fixedProductGst ? GST_OPTIONS.filter(option => option.value === gstRate) : GST_OPTIONS}
               isrequired
-              disabled={isView}
+              disabled={isView || fixedProductGst}
               rules={{ required: "GST rate is required" }}
             />
             <CustomInput

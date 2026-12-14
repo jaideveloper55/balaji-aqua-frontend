@@ -12,7 +12,7 @@ const CustomPageHeader: React.FC<PageHeaderProps> = ({
   icon,
   title,
   subtitle,
-  iconBg = "bg-blue-500",
+  iconBg = "bg-[var(--brand-primary)]",
   actions,
 }) => {
   return (

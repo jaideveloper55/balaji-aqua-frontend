@@ -5,6 +5,7 @@ import {
   HiOutlinePencil,
   HiOutlinePhone,
   HiOutlineMail,
+  HiOutlineIdentification,
   HiOutlineLocationMarker,
   HiOutlineTruck,
   HiOutlineCreditCard,
@@ -113,7 +114,7 @@ const CustomerDetailPage: React.FC<CustomerDetailProps> = ({
             type="primary"
             icon={<HiOutlinePencil size={14} />}
             onClick={() => onEdit?.(customer.id)}
-            className="!bg-blue-600 hover:!bg-blue-700 !rounded-xl !h-9 !font-semibold !shadow-sm !shadow-blue-200"
+            className="!bg-[var(--brand-primary)] hover:!bg-[var(--brand-hover)] !rounded-xl !h-9 !font-semibold !shadow-sm !shadow-[color:var(--brand-200)]"
           >
             Edit Customer
           </Button>
@@ -126,8 +127,8 @@ const CustomerDetailPage: React.FC<CustomerDetailProps> = ({
           icon={<HiOutlineShoppingCart size={22} />}
           label="Total Orders"
           value={String(customer.summary?.totalOrders ?? 0)}
-          color="#3b82f6"
-          bg="#3b82f614"
+          color="var(--brand-primary)"
+          bg="var(--brand-soft)"
           tooltip="Lifetime orders placed by this customer"
         />
         <CustomStatCard
@@ -189,6 +190,11 @@ const CustomerDetailPage: React.FC<CustomerDetailProps> = ({
                   icon={<HiOutlineMail size={15} />}
                   label="Email"
                   value={customer.email || "—"}
+                />
+                <InfoRow
+                  icon={<HiOutlineIdentification size={15} />}
+                  label="GST Number"
+                  value={customer.gstNumber || "—"}
                 />
                 <InfoRow
                   icon={<HiOutlineLocationMarker size={15} />}

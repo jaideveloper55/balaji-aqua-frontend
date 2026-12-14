@@ -15,6 +15,7 @@ export interface Customer {
   name: string;
   phone: string;
   email: string | null;
+  gstNumber?: string | null;
   type: CustomerType;
   status: CustomerStatus;
   outstandingBalance: number;
@@ -91,6 +92,7 @@ export interface CustomerFormValues {
   name: string;
   phone: string;
   email?: string;
+  gstNumber?: string | null;
   type: CustomerType;
   outstandingBalance: number;
   deliveryFrequency: DeliveryFrequency;

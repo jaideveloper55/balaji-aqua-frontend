@@ -174,9 +174,9 @@ const CustomerTable: React.FC<CustomerTableProps> = ({
     { bg: string; text: string; border: string; Icon: IconType }
   > = {
     RESIDENTIAL: {
-      bg: "bg-blue-100",
-      text: "text-blue-800",
-      border: "border-blue-300",
+      bg: "bg-[var(--brand-100)]",
+      text: "text-[color:var(--brand-primary)]",
+      border: "border-[color:var(--brand-300)]",
       Icon: HiOutlineHome,
     },
     COMMERCIAL: {

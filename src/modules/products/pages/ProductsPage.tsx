@@ -68,7 +68,7 @@ const PAGE_SIZE = 10;
 const ProductsPage = () => {
   const queryClient = useQueryClient();
 
-  const { theme } = useOrgConfig();
+  const { theme, gstRate, fixedProductGst } = useOrgConfig();
 
   const [search] = useState("");
   const [page, setPage] = useState(1);
@@ -232,7 +232,10 @@ const ProductsPage = () => {
       ),
   });
 
-  const products: Product[] = productsData?.data ?? [];
+  const products: Product[] = useMemo(() => {
+    const rows: Product[] = productsData?.data ?? [];
+    return fixedProductGst ? rows.map(product => ({ ...product, gstRate })) : rows;
+  }, [productsData, fixedProductGst, gstRate]);
   const totalProducts: number = productsData?.meta?.total ?? 0;
   const stats = statsData ?? {
     total: 0,

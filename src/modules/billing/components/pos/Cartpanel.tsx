@@ -1,3 +1,4 @@
+import { useOrgConfig } from "../../../../config/OrgThemeContext";
 import React from "react";
 import { Table, Badge, InputNumber, Divider } from "antd";
 import type { ColumnsType } from "antd/es/table";
@@ -58,6 +59,7 @@ const CartPanel: React.FC<Props> = ({
   onDiscountChange,
   onPay,
 }) => {
+  const { gstRate } = useOrgConfig();
   const columns: ColumnsType<CartItem> = [
     {
       title: "#",
@@ -105,7 +107,7 @@ const CartPanel: React.FC<Props> = ({
               </span>
               <button
                 onClick={() => onResetRate(r.id)}
-                className="text-[10px] text-blue-500 hover:underline"
+                className="text-[10px] text-[color:var(--brand-primary)] hover:underline"
               >
                 Reset
               </button>
@@ -128,6 +130,8 @@ const CartPanel: React.FC<Props> = ({
           </button>
           <InputNumber
             min={1}
+            max={r.product ? Math.max(1, r.product.stock - r.product.reserved) : undefined}
+            disabled={r.product != null && r.product.stock <= r.product.reserved}
             value={qty}
             size="small"
             className="w-12 text-center"
@@ -135,7 +139,8 @@ const CartPanel: React.FC<Props> = ({
             onChange={(val) => val && val > 0 && onSetQty(r.id, val)} // ← r.id
           />
           <button
-            onClick={() => onUpdateQty(r.id, 1)} // ← r.id
+            disabled={r.product != null && qty >= Math.max(0, r.product.stock - r.product.reserved)}
+            onClick={() => onUpdateQty(r.id, 1)}
             className="w-6 h-6 rounded border border-gray-200 flex items-center justify-center hover:bg-gray-50 text-gray-500 shrink-0"
           >
             <HiOutlinePlus className="w-3 h-3" />
@@ -242,7 +247,7 @@ const CartPanel: React.FC<Props> = ({
             </div>
             {includeGST && (
               <div className="flex justify-between text-[13px] text-gray-500">
-                <span>GST (18%)</span>
+                <span>GST ({gstRate}%)</span>
                 <span className="font-medium text-gray-700">
                   +{formatCurrency(gstAmount)}
                 </span>

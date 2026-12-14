@@ -219,7 +219,7 @@ const InvoiceDetailDrawer: React.FC<Props> = ({
             </div>
             {invoice.gst > 0 && (
               <div className="flex justify-between text-[13px]">
-                <span className="text-gray-500">GST (18%)</span>
+                <span className="text-gray-500">GST{invoice.gstRate != null && ` (${invoice.gstRate}%)`}</span>
                 <span className="text-gray-700 font-medium">
                   +{formatCurrency(invoice.gst)}
                 </span>

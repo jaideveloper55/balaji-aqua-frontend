@@ -1,3 +1,4 @@
+import { brandPalettes } from "./brandPalette";
 import {
   AiOutlineHome,
   AiOutlineBarChart,
@@ -15,10 +16,7 @@ import {
   BsShieldLock,
 } from "react-icons/bs";
 import type { IconType } from "react-icons";
-// Reusing the same MenuKey enum UAM's Role→Menu toggles already speak —
-// one shared vocabulary, so a sidebar item and its RoleMenuPermission row
-// always refer to the exact same thing, spelled the exact same way.
-import type { MenuKey } from "../modules/uam/types/Uam"; // adjust path if orgConfig.ts sits elsewhere relative to modules/uam
+import type { MenuKey } from "../modules/uam/types/Uam";
 
 export interface MenuItem {
   id: string;
@@ -26,15 +24,7 @@ export interface MenuItem {
   label: string;
   href: string;
   group: string;
-  // Hard, permanent gate — never configurable via the toggle panel.
-  // Used only for things like UAM itself, which must always be
-  // Super-Admin-only regardless of what any RoleMenuPermission row says.
   roles?: ("SUPER_ADMIN" | "ADMIN" | "STAFF" | "DELIVERY_BOY")[];
-  // Soft, Super-Admin-configurable gate. If set, the Sidebar checks this
-  // item against the logged-in user's enabledMenuKeys (from login()/me()
-  // — see auth.store.ts) before showing it. Omit entirely for items that
-  // should always show to everyone with base access (rare — most items
-  // should have one).
   menuKey?: MenuKey;
 }
 
@@ -46,6 +36,7 @@ export interface QuickLink {
 
 export interface OrgTheme {
   primary: string;
+  onPrimary: string;
   primaryHover: string;
   primarySoft: string;
   gradientFrom: string;
@@ -62,6 +53,8 @@ export interface OrgTheme {
 }
 
 export interface OrgConfig {
+  gstRate: number;
+  fixedProductGst?: boolean;
   id: string;
   name: string;
   subtitle: string;
@@ -74,28 +67,38 @@ export interface OrgConfig {
 }
 
 // ── Balaji Aqua — Water Plant ─────────────────────────────────────
+function orgTheme(
+  palette: (typeof brandPalettes)[keyof typeof brandPalettes],
+): OrgTheme {
+  return {
+    primary: palette.primary,
+    onPrimary: palette.onPrimary,
+    primaryHover: palette.hover,
+    primarySoft: palette.canvas,
+    gradientFrom: "from-[var(--brand-primary)]",
+    gradientTo: "to-[var(--brand-primary)]",
+    activeBg: "bg-[var(--brand-primary)]",
+    activeShadow:
+      "shadow-[color:color-mix(in_srgb,var(--brand-primary)_25%,transparent)]",
+    hoverBg: "hover:bg-[var(--brand-soft)]",
+    pillBg: "bg-[var(--brand-soft)]",
+    pillText: "text-[color:var(--brand-primary)]",
+    accentText: "text-[color:var(--brand-primary)]",
+    dropdownHoverBg: "hover:bg-[var(--brand-soft)]",
+    dropdownHoverText: "hover:text-[color:var(--brand-primary)]",
+    iconGroupHover: "group-hover/item:text-[color:var(--brand-primary)]",
+  };
+}
+
 const waterPlantConfig: OrgConfig = {
   id: "balaji-aqua",
+  gstRate: 5,
+  fixedProductGst: true,
   name: "Balaji Aqua",
   subtitle: "Water Plant ERP",
   tagline: "Balaji Aqua Water Plant — ERP Dashboard",
   logoIcon: BsDroplet,
-  theme: {
-    primary: "#3b82f6",
-    primaryHover: "#2563eb",
-    primarySoft: "#eff6ff",
-    gradientFrom: "from-blue-500",
-    gradientTo: "to-blue-600",
-    activeBg: "bg-blue-500",
-    activeShadow: "shadow-blue-500/25",
-    hoverBg: "hover:bg-blue-50",
-    pillBg: "bg-blue-50",
-    pillText: "text-blue-600",
-    accentText: "text-blue-500",
-    dropdownHoverBg: "hover:bg-blue-50",
-    dropdownHoverText: "hover:text-blue-600",
-    iconGroupHover: "group-hover/item:text-blue-500",
-  },
+  theme: orgTheme(brandPalettes["sri-balaji-aqua"]),
   groups: [
     "Main",
     "Operations",
@@ -192,27 +195,13 @@ const waterPlantConfig: OrgConfig = {
 
 const beverageConfig: OrgConfig = {
   id: "royal-beverage",
+  gstRate: 18,
   name: "Royal Beverage",
   subtitle: "Beverage ERP",
   tagline: "Royal Beverage — Distribution Dashboard",
   logoIcon: BsCup,
 
-  theme: {
-    primary: "#0d9488",
-    primaryHover: "#0f766e",
-    primarySoft: "#f0fdfa",
-    gradientFrom: "from-teal-500",
-    gradientTo: "to-teal-600",
-    activeBg: "bg-teal-500",
-    activeShadow: "shadow-teal-500/25",
-    hoverBg: "hover:bg-teal-50",
-    pillBg: "bg-teal-50",
-    pillText: "text-teal-600",
-    accentText: "text-teal-500",
-    dropdownHoverBg: "hover:bg-teal-50",
-    dropdownHoverText: "hover:text-teal-600",
-    iconGroupHover: "group-hover/item:text-teal-500",
-  },
+  theme: orgTheme(brandPalettes["royal-beverage"]),
 
   groups: [
     "Main",

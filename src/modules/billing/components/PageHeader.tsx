@@ -30,7 +30,7 @@ const PageHeader: React.FC<Props> = ({
             className={`flex items-center gap-2 px-4 py-2.5 rounded-t-lg text-[13px] font-medium border-b-2 transition-all whitespace-nowrap
               ${
                 activeTab === tab.key
-                  ? "border-blue-500 text-blue-700 bg-blue-50/50"
+                  ? "border-[color:var(--brand-primary)] text-[color:var(--brand-hover)] bg-[color-mix(in_srgb,var(--brand-soft)_50%,transparent)]"
                   : "border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50"
               }`}
           >
@@ -41,7 +41,7 @@ const PageHeader: React.FC<Props> = ({
                 className={`min-w-[18px] h-[18px] rounded-full text-[10px] font-bold flex items-center justify-center px-1
                 ${
                   activeTab === tab.key
-                    ? "bg-blue-500 text-white"
+                    ? "bg-[var(--brand-primary)] text-[color:var(--brand-on-primary)]"
                     : "bg-gray-200 text-gray-600"
                 }`}
               >

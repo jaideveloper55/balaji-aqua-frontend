@@ -176,7 +176,7 @@ const PaymentsTab: React.FC<Props> = ({
       render: (_, payment) => (
         <div className="flex items-center justify-center gap-1.5 py-1">
           <button type="button" onClick={() => onEdit(payment)} aria-label={`Edit payment ${payment.paymentNo}`}
-            title="Edit payment" className="inline-flex items-center gap-1.5 rounded-lg border border-blue-100 bg-blue-50 px-2.5 py-2 text-xs font-semibold text-blue-700 transition hover:border-blue-200 hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+            title="Edit payment" className="inline-flex items-center gap-1.5 rounded-lg border border-[color:var(--brand-100)] bg-[var(--brand-soft)] px-2.5 py-2 text-xs font-semibold text-[color:var(--brand-hover)] transition hover:border-[color:var(--brand-200)] hover:bg-[var(--brand-100)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand-primary)]">
             <HiOutlinePencilAlt aria-hidden="true" className="h-4 w-4" /> Edit
           </button>
           <button type="button" onClick={() => onDelete(payment)} aria-label={`Delete payment ${payment.paymentNo}`}

@@ -54,8 +54,8 @@ const ROLE_STYLES: Record<
   },
 
   ADMIN: {
-    bg: "bg-blue-50",
-    text: "text-blue-700",
+    bg: "bg-[var(--brand-soft)]",
+    text: "text-[color:var(--brand-hover)]",
     label: "Admin",
   },
 
@@ -220,7 +220,7 @@ const UamPage = () => {
       width: 200,
       render: (_, u) => (
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-xs shrink-0">
+          <div className="w-9 h-9 rounded-full bg-[var(--brand-soft)] text-[color:var(--brand-primary)] flex items-center justify-center font-bold text-xs shrink-0">
             {initials(u.firstName, u.lastName)}
           </div>
           <div className="min-w-0">
@@ -344,11 +344,11 @@ const UamPage = () => {
         icon={<HiOutlineShieldCheck className="text-white" size={20} />}
         title="User Access Management"
         subtitle="Manage roles and access across every company on the platform"
-        iconBg="bg-blue-600"
+        iconBg="bg-[var(--brand-primary)]"
         actions={
           <button
             onClick={() => setCreateOpen(true)}
-            className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm transition flex items-center gap-2 shadow-sm"
+            className="px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-[color:var(--brand-on-primary)] font-medium text-sm transition flex items-center gap-2 shadow-sm"
           >
             <HiOutlineUserAdd className="w-5 h-5" /> Add User
           </button>

@@ -407,7 +407,7 @@ const PricingTable: React.FC<PricingTableProps> = ({ customerId }) => {
                 e.stopPropagation();
                 openEdit(r);
               }}
-              className="p-1.5 rounded-xl hover:bg-blue-50 text-slate-400 hover:text-blue-500 transition-colors"
+              className="p-1.5 rounded-xl hover:bg-[var(--brand-soft)] text-slate-400 hover:text-[color:var(--brand-primary)] transition-colors"
             >
               <HiOutlinePencil size={14} />
             </button>
@@ -439,8 +439,8 @@ const PricingTable: React.FC<PricingTableProps> = ({ customerId }) => {
       {/* Section header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center">
-            <HiOutlineTag size={15} className="text-blue-500" />
+          <div className="w-8 h-8 rounded-xl bg-[var(--brand-soft)] border border-[color:var(--brand-100)] flex items-center justify-center">
+            <HiOutlineTag size={15} className="text-[color:var(--brand-primary)]" />
           </div>
           <div>
             <h3 className="text-[13px] font-bold text-slate-800">
@@ -456,7 +456,7 @@ const PricingTable: React.FC<PricingTableProps> = ({ customerId }) => {
             type="primary"
             icon={<HiOutlinePlus size={14} />}
             onClick={openAdd}
-            className="!bg-blue-600 hover:!bg-blue-700 !rounded-xl !font-semibold !shadow-sm !shadow-blue-200"
+            className="!bg-[var(--brand-primary)] hover:!bg-[var(--brand-hover)] !rounded-xl !font-semibold !shadow-sm !shadow-[color:var(--brand-200)]"
           >
             Add Price
           </Button>
@@ -507,7 +507,7 @@ const PricingTable: React.FC<PricingTableProps> = ({ customerId }) => {
                 htmlType="submit"
                 form={FORM_ID}
                 loading={isSaving}
-                className="!bg-blue-600 hover:!bg-blue-700 !rounded-lg !font-semibold !shadow-sm !shadow-blue-200"
+                className="!bg-[var(--brand-primary)] hover:!bg-[var(--brand-hover)] !rounded-lg !font-semibold !shadow-sm !shadow-[color:var(--brand-200)]"
               >
                 {editingId ? "Update Price" : "Add Price"}
               </Button>

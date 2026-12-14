@@ -32,6 +32,7 @@ interface CustomInputProps<T extends FieldValues> {
   isrequired?: boolean;
   rules?: any;
   numbersOnly?: boolean;
+  transformValue?: (value: string) => string;
 }
 
 const ICON_MAP = {
@@ -55,6 +56,7 @@ const CustomInput = <T extends FieldValues>({
   isrequired = false,
   rules,
   numbersOnly = false,
+  transformValue,
 }: CustomInputProps<T>) => {
   const errorMessage = errors?.[name]?.message as string | undefined;
   const hasError = !!errorMessage;
@@ -141,7 +143,7 @@ const CustomInput = <T extends FieldValues>({
                       : cleaned;
                   field.onChange(sanitised);
                 } else {
-                  field.onChange(e);
+                  field.onChange(transformValue ? transformValue(e.target.value) : e);
                 }
               }}
             />

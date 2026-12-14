@@ -16,7 +16,7 @@ interface CustomEmptyProps {
 }
 
 const TONE_MAP: Record<EmptyTone, string> = {
-  blue: "bg-blue-50 text-blue-600",
+  blue: "bg-[var(--brand-soft)] text-[color:var(--brand-primary)]",
   slate: "bg-slate-100 text-slate-500",
   amber: "bg-amber-50 text-amber-600",
   red: "bg-red-50 text-red-600",

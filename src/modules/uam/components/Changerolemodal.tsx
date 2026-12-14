@@ -152,7 +152,7 @@ const ChangeRoleModal = ({ user, open, onClose, onSaved }: Props) => {
       <button
         onClick={handleSubmit(submit)}
         disabled={isSaving || isLoadingPermissions}
-        className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition shadow-sm shadow-blue-500/25 disabled:opacity-50"
+        className="px-5 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-[color:var(--brand-on-primary)] font-semibold text-sm transition shadow-sm shadow-[color:color-mix(in_srgb,var(--brand-primary)_25%,transparent)] disabled:opacity-50"
       >
         {isSaving ? "Saving..." : "Save Role"}
       </button>

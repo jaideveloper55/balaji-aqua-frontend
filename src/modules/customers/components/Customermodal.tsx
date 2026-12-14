@@ -29,6 +29,10 @@ import {
 } from "../../../components/common/Notification";
 import CustomTextArea from "../../../components/common/Customtextarea";
 import { useOrgConfig } from "../../../config/OrgThemeContext";
+import {
+  GSTIN_ERROR_MESSAGE,
+  GSTIN_PATTERN,
+} from "../constants/customerConstants";
 
 const TYPE_OPTS: { value: CustomerType; label: string }[] = [
   { value: "RESIDENTIAL", label: "Residential" },
@@ -130,6 +134,7 @@ const CustomerModal: React.FC<CustomerModalProps> = ({
       name: "",
       phone: "",
       email: "",
+      gstNumber: "",
       type: "RESIDENTIAL",
       deliveryFrequency: "DAILY",
       paymentMode: "CASH",
@@ -154,6 +159,7 @@ const CustomerModal: React.FC<CustomerModalProps> = ({
         name: c.name ?? "",
         phone: c.phone ?? "",
         email: c.email ?? "",
+        gstNumber: c.gstNumber ?? "",
         type: c.type ?? "RESIDENTIAL",
         deliveryFrequency: c.deliveryFrequency ?? "DAILY",
         paymentMode: c.paymentMode ?? "CASH",
@@ -171,7 +177,7 @@ const CustomerModal: React.FC<CustomerModalProps> = ({
   }, [customer, open, reset]);
 
   const STEP_FIELDS: (keyof CustomerFormValues)[][] = [
-    ["name", "phone", "email", "type"],
+    ["name", "phone", "email", "gstNumber", "type"],
     ["deliveryFrequency", "paymentMode", "outstandingBalance", "notes"],
     ["addressLine1", "addressLine2", "city", "state", "pincode", "landmark"],
   ];
@@ -185,13 +191,24 @@ const CustomerModal: React.FC<CustomerModalProps> = ({
 
   const onSubmit = useCallback(
     (data: CustomerFormValues) => {
+      const { gstNumber: rawGstNumber, ...rest } = data;
+      const gstNumber = rawGstNumber?.trim().toUpperCase() || null;
+      const initialGstNumber =
+        customer?.gstNumber?.trim().toUpperCase() || null;
       const payload: CustomerFormValues = {
-        ...data,
+        ...rest,
         outstandingBalance: Number(data.outstandingBalance ?? 0),
         email: data.email?.trim() || undefined,
         addressLine2: data.addressLine2?.trim() || undefined,
         landmark: data.landmark?.trim() || undefined,
         notes: data.notes?.trim() || undefined,
+        ...(isEditMode
+          ? gstNumber !== initialGstNumber
+            ? { gstNumber }
+            : {}
+          : gstNumber
+          ? { gstNumber }
+          : {}),
       };
 
       if (isEditMode && customer) {
@@ -419,6 +436,24 @@ const CustomerModal: React.FC<CustomerModalProps> = ({
                   isrequired
                   options={TYPE_OPTS}
                   rules={{ required: "Required" }}
+                />
+                <CustomInput
+                  name="gstNumber"
+                  control={control}
+                  label="GST Number (optional)"
+                  placeholder="33AABCU9603R1ZX"
+                  errors={errors}
+                  transformValue={(value) => value.toUpperCase()}
+                  rules={{
+                    validate: (value: string) => {
+                      const gstNumber = value?.trim().toUpperCase();
+                      return (
+                        !gstNumber ||
+                        GSTIN_PATTERN.test(gstNumber) ||
+                        GSTIN_ERROR_MESSAGE
+                      );
+                    },
+                  }}
                 />
               </div>
             </div>

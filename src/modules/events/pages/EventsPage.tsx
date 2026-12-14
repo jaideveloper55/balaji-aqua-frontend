@@ -110,16 +110,8 @@ const EventOrdersPage = () => {
     setDismissedPendingIds((prev) => new Set(prev).add(id));
 
   const recordPaymentMutation = useMutation({
-    mutationFn: ({
-      id,
-      amount,
-      paymentMode,
-    }: {
-      id: string;
-      amount: number;
-      paymentMode: PaymentMode;
-    }) =>
-      recordEventPaymentApi(id, { amount, paymentMode }).then(
+    mutationFn: ({ id, ...payment }: { id: string } & Parameters<typeof recordEventPaymentApi>[1]) =>
+      recordEventPaymentApi(id, payment).then(
         (res) => res.data
       ),
   });
@@ -285,12 +277,13 @@ const EventOrdersPage = () => {
 
   const handleRecordAndComplete = (
     amount: number,
-    paymentMode: PaymentMode
+    paymentMode: PaymentMode,
+    referenceId?: string
   ) => {
     if (!completeTarget) return;
     const id = completeTarget.id;
     recordPaymentMutation.mutate(
-      { id, amount, paymentMode },
+      { id, amount, paymentMode, referenceId },
       {
         onSuccess: () => {
           statusMutation.mutate(
@@ -327,14 +320,14 @@ const EventOrdersPage = () => {
     <div className="space-y-5">
       <CustomPageHeader
         icon={<MdEventNote className="w-6 h-6 text-white" />}
-        iconBg="bg-blue-500"
+        iconBg="bg-[var(--brand-primary)]"
         title="Event / Function Orders"
         subtitle="Manage bulk water and beverage orders for events and functions"
         actions={
           <>
             <button
               onClick={() => setCreateOpen(true)}
-              className="px-4 py-2.5 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-medium text-sm transition flex items-center gap-2 shadow-sm"
+              className="px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-[color:var(--brand-on-primary)] font-medium text-sm transition flex items-center gap-2 shadow-sm"
             >
               <HiOutlinePlus className="w-5 h-5" /> Create Event Order
             </button>

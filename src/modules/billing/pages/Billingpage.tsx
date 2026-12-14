@@ -1,3 +1,4 @@
+import { useOrgConfig } from "../../../config/OrgThemeContext";
 import { useState, useRef, useMemo, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { HiOutlineExclamation } from "react-icons/hi";
@@ -137,6 +138,7 @@ const TYPE_MAP: Record<string, string> = {
 };
 
 const BillingPage = () => {
+  const { gstRate, fixedProductGst, id: orgId } = useOrgConfig();
   const queryClient = useQueryClient();
   const today = getTodayString();
   const billDate = useBillDate();
@@ -209,8 +211,15 @@ const BillingPage = () => {
 
   // Fetch Cart
   const { data: cartData } = useQuery({
-    queryKey: ["billing-cart"],
-    queryFn: () => getCartApi().then((res) => res.data),
+    queryKey: ["billing-cart", orgId],
+    queryFn: async () => {
+      const { data } = await getCartApi();
+      if (fixedProductGst && data?.gstEnabled && Number(data.gstRate) !== gstRate) {
+        await updateCartSettingsApi({ gstRate });
+        return (await getCartApi()).data;
+      }
+      return data;
+    },
     staleTime: 1000 * 10,
   });
 
@@ -241,6 +250,8 @@ const BillingPage = () => {
         queryClient.invalidateQueries({ queryKey: ["billing-cart"] });
       })
       .catch((err: any) => {
+        void queryClient.invalidateQueries({ queryKey: ["billing-pos-products"] });
+        void queryClient.invalidateQueries({ queryKey: ["billing-cart"] });
         errorNotification("Add Failed", err?.message ?? "Could not add item");
       });
   };
@@ -486,7 +497,7 @@ const BillingPage = () => {
   );
 
   const { data: posProducts, isLoading: isLoadingProducts } = useQuery({
-    queryKey: ["billing-pos-products", { search: productSearch }],
+    queryKey: ["billing-pos-products", orgId, { search: productSearch }],
     queryFn: () =>
       getPOSProductsApi(productSearch || undefined).then(
         (res) => res.data.data,
@@ -615,6 +626,7 @@ const BillingPage = () => {
       customerName: inv.customer?.name ?? inv.walkInName ?? "Walk-in",
       customerType: TYPE_MAP[inv.customer?.type] ?? "Walk-in",
       customerPhone: inv.customer?.phone ?? inv.walkInPhone ?? "",
+      customerGstNumber: inv.customer?.gstNumber ?? undefined,
       customerAddress: inv.customer?.address ?? "",
       eventOrderId: inv.eventOrderId ?? inv.eventOrder?.id ?? null,
       eventNumber: inv.eventOrder?.eventNumber ?? null,
@@ -628,6 +640,7 @@ const BillingPage = () => {
         unit: item.unit,
       })),
       subtotal: inv.subtotal,
+      gstRate: inv.gstRate,
       gst: (inv.cgst ?? 0) + (inv.sgst ?? 0),
       discount: inv.discount ?? 0,
       grandTotal: inv.totalAmount,
@@ -937,6 +950,7 @@ const BillingPage = () => {
         customerName: selectedCustomer!.name,
         customerType: selectedCustomer!.type,
         customerPhone: selectedCustomer!.phone,
+        customerGstNumber: response.invoice.customer?.gstNumber ?? undefined,
         customerAddress: selectedCustomer!.address,
         items: cart.map((c) => ({
           product: c.productName,
@@ -948,6 +962,7 @@ const BillingPage = () => {
           unit: c.unit,
         })),
         subtotal,
+        gstRate: response.invoice.gstRate ?? serverCart?.gstRate,
         gst: gstAmount,
         discount,
         grandTotal: response.invoice.totalAmount,
@@ -1333,6 +1348,7 @@ const BillingPage = () => {
       name: created.name,
       phone: created.phone,
       email: created.email ?? "",
+      gstNumber: created.gstNumber ?? undefined,
       type:
         created.type === "RESIDENTIAL"
           ? "Residential"
@@ -1367,7 +1383,7 @@ const BillingPage = () => {
         icon={<HiReceiptPercent className="text-white" size={20} />}
         title="Billing & POS"
         subtitle="Quick billing, invoices, payments & collections"
-        iconBg="bg-blue-500"
+        iconBg="bg-[var(--brand-primary)]"
       />
       {generatedInvoice && (
         <div id="print-area">
@@ -1442,7 +1458,7 @@ const BillingPage = () => {
             }
             onPay={handleProcessPayment}
             onIncludeGSTChange={(enabled) =>
-              updateCartSettingsMutation.mutate({ gstEnabled: enabled })
+              updateCartSettingsMutation.mutate({ gstEnabled: enabled, ...(fixedProductGst ? { gstRate } : {}) })
             }
           />
         )}

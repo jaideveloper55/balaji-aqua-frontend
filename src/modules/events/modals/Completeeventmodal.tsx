@@ -15,7 +15,7 @@ interface CompleteEventModalProps {
   open: boolean;
   event: EventOrder | null;
   isSubmitting?: boolean;
-  onRecordAndComplete: (amount: number, paymentMode: PaymentMode) => void;
+  onRecordAndComplete: (amount: number, paymentMode: PaymentMode, referenceId?: string) => void;
   onCompleteAnyway: () => void;
   onClose: () => void;
 }
@@ -34,6 +34,7 @@ const formatINR = (n: number) =>
 interface FormValues {
   amount: string;
   paymentMode: PaymentMode;
+  referenceId: string;
 }
 
 const Completeeventmodal = ({
@@ -58,7 +59,8 @@ const Completeeventmodal = ({
     setValue,
     formState: { errors },
   } = useForm<FormValues>({
-    defaultValues: { amount: "", paymentMode: "CASH" },
+    defaultValues: { amount: "", paymentMode: "CASH", referenceId: "" },
+    shouldUnregister: true,
   });
 
   useEffect(() => {
@@ -66,10 +68,14 @@ const Completeeventmodal = ({
       reset({
         amount: balanceDue > 0 ? String(balanceDue) : "",
         paymentMode: "CASH",
+        referenceId: "",
       });
     }
   }, [open, event?.id]);
 
+  const paymentMode = watch("paymentMode");
+  const needsReference =
+    paymentMode === "UPI" || paymentMode === "BANK_TRANSFER";
   const amountValue = Number(watch("amount")) || 0;
   const remainingAfter = useMemo(
     () => Math.max(0, +(balanceDue - amountValue).toFixed(2)),
@@ -79,7 +85,11 @@ const Completeeventmodal = ({
   if (!event) return null;
 
   const submitPayment = (values: FormValues) => {
-    onRecordAndComplete(Number(values.amount), values.paymentMode);
+    onRecordAndComplete(
+      Number(values.amount),
+      values.paymentMode,
+      needsReference ? values.referenceId.trim() : undefined
+    );
   };
 
   const footer = hasBalance ? (
@@ -198,7 +208,7 @@ const Completeeventmodal = ({
                   <button
                     type="button"
                     onClick={() => setValue("amount", String(balanceDue))}
-                    className="text-xs font-semibold text-blue-600 hover:text-blue-700"
+                    className="text-xs font-semibold text-[color:var(--brand-primary)] hover:text-[color:var(--brand-hover)]"
                   >
                     Pay full balance ({formatINR(balanceDue)})
                   </button>
@@ -234,6 +244,21 @@ const Completeeventmodal = ({
                 options={PAYMENT_MODE_OPTIONS}
                 rules={{ required: "Select a payment mode" }}
               />
+              {needsReference && (
+                <CustomInput
+                  label="Reference / transaction ID"
+                  name="referenceId"
+                  control={control}
+                  errors={errors}
+                  placeholder={paymentMode === "UPI" ? "Enter UPI transaction ID" : "Enter bank transfer reference"}
+                  isrequired
+                  rules={{
+                    required: "Enter the transaction reference",
+                    validate: (value: string) => !!value?.trim() || "Enter the transaction reference",
+                    maxLength: { value: 50, message: "Use at most 50 characters" },
+                  }}
+                />
+              )}
             </div>
 
             <div

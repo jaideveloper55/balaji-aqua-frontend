@@ -31,13 +31,13 @@ const CustomerTabs: React.FC<CustomerTabsProps> = ({ activeTab, onChange }) => (
           key={tab.key}
           onClick={() => onChange(tab.key)}
           className={`relative flex items-center gap-1.5 px-5 py-3.5 text-[13px] font-medium transition-colors whitespace-nowrap ${
-            active ? "text-blue-600" : "text-slate-400 hover:text-slate-600"
+            active ? "text-[color:var(--brand-primary)]" : "text-slate-400 hover:text-slate-600"
           }`}
         >
           {tab.icon}
           {tab.label}
           {active && (
-            <span className="absolute bottom-0 left-2 right-2 h-[2px] bg-blue-600 rounded-t" />
+            <span className="absolute bottom-0 left-2 right-2 h-[2px] bg-[var(--brand-primary)] rounded-t" />
           )}
         </button>
       );

@@ -59,7 +59,7 @@ const EventTable = ({
       width: 260,
       render: (_, event) => (
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-sm shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[var(--brand-soft)] text-[color:var(--brand-primary)] flex items-center justify-center font-bold text-sm shrink-0">
             {initials(event.eventName)}
           </div>
           <div className="min-w-0">
@@ -195,8 +195,8 @@ const EventTable = ({
         locale={{
           emptyText: (
             <div className="py-16 text-center">
-              <div className="w-16 h-16 rounded-2xl bg-blue-50 flex items-center justify-center mx-auto mb-4">
-                <HiOutlineCalendar className="w-8 h-8 text-blue-400" />
+              <div className="w-16 h-16 rounded-2xl bg-[var(--brand-soft)] flex items-center justify-center mx-auto mb-4">
+                <HiOutlineCalendar className="w-8 h-8 text-[color:var(--brand-400)]" />
               </div>
               <div className="font-semibold text-slate-700">No events yet</div>
               <div className="text-sm text-slate-500 mt-1">

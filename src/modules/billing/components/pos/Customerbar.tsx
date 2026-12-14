@@ -119,6 +119,15 @@ const CustomerBar: React.FC<Props> = ({
                   <HiOutlinePhone className="w-3.5 h-3.5" />
                   {selectedCustomer.phone}
                 </span>
+                {selectedCustomer.gstNumber && (
+                  <>
+                    <span className="text-slate-300">•</span>
+                    <span className="flex items-center gap-1 text-emerald-700 font-semibold">
+                      <span className="text-[10px] uppercase tracking-wide text-emerald-600">GSTIN</span>
+                      <span className="font-mono">{selectedCustomer.gstNumber}</span>
+                    </span>
+                  </>
+                )}
                 {hasOutstanding && (
                   <>
                     <span className="text-slate-300">•</span>

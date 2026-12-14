@@ -8,11 +8,13 @@ import {
 } from "react-icons/hi";
 import { HiDocumentArrowDown, HiTableCells } from "react-icons/hi2";
 import {
-  generateProductsPDF,
   generateProductsCSV,
   type ExportableProduct,
 } from "../utils/Productgenerators";
 
+import { generateProductsPDF } from "../utils/productPdf";
+import { useAuthStore } from "../../../store/auth.store";
+import { TENANT_CONFIG } from "../../auth/constants/constants";
 type ReportType = "products" | "categories";
 type FormatType = "pdf" | "csv";
 
@@ -72,6 +74,8 @@ const ProductExportDrawer: React.FC<Props> = ({
   products,
   productCount,
 }) => {
+  const tenant = useAuthStore((state) => state.getActiveTenant());
+  const company = useAuthStore((state) => state.getActiveCompany()?.name) ?? TENANT_CONFIG[tenant].name;
   const [reportType, setReportType] = useState<ReportType>(defaultReportType);
   const [format, setFormat] = useState<FormatType>("pdf");
   const [isExporting, setIsExporting] = useState(false);
@@ -95,7 +99,7 @@ const ProductExportDrawer: React.FC<Props> = ({
                 (a.categoryName ?? "").localeCompare(b.categoryName ?? "")
               )
             : products;
-        await generateProductsPDF(sorted);
+        await generateProductsPDF(sorted, tenant, company, reportType === "categories");
       } else {
         generateProductsCSV(products);
       }

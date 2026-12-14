@@ -1,5 +1,3 @@
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
 import ExcelJS from "exceljs";
 import type { DashboardSummary } from "../types/Dashboard";
 import { downloadBlob } from "../utils/downloadBlob";
@@ -12,10 +10,6 @@ interface ReportBranding {
   tagline?: string;
 }
 
-const inr = (n: number): string =>
-  `Rs.${new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(
-    n ?? 0
-  )}`;
 
 function fileStamp(): string {
   return new Date()
@@ -23,137 +17,6 @@ function fileStamp(): string {
     .replace(/[-:]/g, "")
     .replace("T", "_")
     .slice(0, 15);
-}
-
-function finalYOf(doc: jsPDF): number {
-  return (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable
-    .finalY;
-}
-
-export function exportDashboardPdf(
-  data: DashboardSummary,
-  from: string,
-  to: string,
-  branding: ReportBranding = {}
-): void {
-  const orgName = branding.name ?? DEFAULT_ORG_NAME;
-  const orgTagline = branding.tagline ?? DEFAULT_ORG_TAGLINE;
-
-  const doc = new jsPDF();
-  let y = 20;
-
-  // ---- Branding header ----
-  doc.setFontSize(18);
-  doc.setTextColor(37, 99, 235);
-  doc.text(orgName, 14, y);
-  doc.setFontSize(10);
-  doc.setTextColor(100);
-  doc.text(orgTagline, 14, y + 6);
-  doc.text(`Generated: ${new Date().toLocaleString("en-IN")}`, 196, y, {
-    align: "right",
-  });
-  y += 16;
-  doc.setDrawColor(230);
-  doc.line(14, y, 196, y);
-  y += 10;
-
-  // ---- Title ----
-  doc.setFontSize(16);
-  doc.setTextColor(15, 23, 42); // slate-900
-  doc.text("Dashboard Metrics", 14, y);
-  y += 10;
-
-  // ---- FLOW section: Collection & Billing, scoped to the chosen period ----
-  doc.setFontSize(11);
-  doc.setTextColor(37, 99, 235);
-  doc.text(`COLLECTION & BILLING  —  Period: ${from} to ${to}`, 14, y);
-  y += 4;
-  autoTable(doc, {
-    startY: y,
-    theme: "plain",
-    styles: { fontSize: 10 },
-    body: [
-      ["Total Collected", inr(data.kpis.todayCollection)],
-      ["Invoices Generated", String(data.kpis.todayInvoices)],
-      ["Total Billed", inr(data.kpis.totalBilled)],
-    ],
-  });
-  y = finalYOf(doc) + 8;
-
-  if (data.paymentMode.length > 0) {
-    autoTable(doc, {
-      startY: y,
-      head: [["Payment Mode", "Amount"]],
-      body: data.paymentMode.map((m) => [m.name, inr(m.value)]),
-      theme: "striped",
-      headStyles: { fillColor: [37, 99, 235] },
-      styles: { fontSize: 10 },
-    });
-    y = finalYOf(doc) + 10;
-  }
-
-  // ---- SNAPSHOT section: current status, NOT scoped to the period above ----
-  doc.setFontSize(11);
-  doc.setTextColor(220, 38, 38);
-  doc.text("CURRENT STATUS  —  as of export time, not the period above", 14, y);
-  y += 4;
-  autoTable(doc, {
-    startY: y,
-    theme: "plain",
-    styles: { fontSize: 10 },
-    body: [
-      ["Total Outstanding", inr(data.kpis.totalOutstanding)],
-      ["Customers with Dues", String(data.kpis.customersWithDues)],
-      ["Total Customers", String(data.kpis.totalCustomers)],
-      ["Low Stock Items", String(data.kpis.lowStockCount)],
-      ["Out of Stock Items", String(data.kpis.outOfStockCount)],
-    ],
-  });
-  y = finalYOf(doc) + 10;
-
-  if (data.dueCustomers.length > 0) {
-    doc.setFontSize(11);
-    doc.setTextColor(15, 23, 42);
-    doc.text("Customers with Dues", 14, y);
-    y += 4;
-    autoTable(doc, {
-      startY: y,
-      head: [["Customer", "Code", "Overdue", "Amount"]],
-      body: data.dueCustomers.map((c) => [
-        c.name,
-        c.customerCode,
-        c.overdueDays > 0 ? `${c.overdueDays}d` : "—",
-        inr(c.outstandingBalance),
-      ]),
-      theme: "striped",
-      headStyles: { fillColor: [220, 38, 38] },
-      styles: { fontSize: 10 },
-    });
-    y = finalYOf(doc) + 10;
-  }
-
-  if (data.stockRows.length > 0) {
-    doc.setFontSize(11);
-    doc.setTextColor(15, 23, 42);
-    doc.text("Stock Levels", 14, y);
-    y += 4;
-    autoTable(doc, {
-      startY: y,
-      head: [["Product", "SKU", "Stock", "Min", "Unit"]],
-      body: data.stockRows.map((s) => [
-        s.name,
-        s.sku,
-        String(s.stock),
-        String(s.minStock),
-        s.unit,
-      ]),
-      theme: "striped",
-      headStyles: { fillColor: [124, 58, 237] },
-      styles: { fontSize: 10 },
-    });
-  }
-
-  doc.save(`dashboard_${fileStamp()}.pdf`);
 }
 
 /**

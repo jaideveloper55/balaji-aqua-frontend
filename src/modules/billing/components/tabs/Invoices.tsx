@@ -181,7 +181,7 @@ const InvoicesTab: React.FC<Props> = ({
           </Tag>
 
           {r.eventNumber && (
-            <div className="mt-1 text-[11px] text-blue-600">
+            <div className="mt-1 text-[11px] text-[color:var(--brand-primary)]">
               <Tag color="blue" className="!m-0 !text-[10px]">
                 Event: {r.eventNumber}
               </Tag>
@@ -272,9 +272,9 @@ const InvoicesTab: React.FC<Props> = ({
             dot: "bg-amber-500",
           },
           Partial: {
-            bg: "bg-blue-50",
-            text: "text-blue-700",
-            dot: "bg-blue-500",
+            bg: "bg-[var(--brand-soft)]",
+            text: "text-[color:var(--brand-hover)]",
+            dot: "bg-[var(--brand-primary)]",
           },
           Overdue: {
             bg: "bg-red-50",
@@ -478,7 +478,7 @@ const InvoicesTab: React.FC<Props> = ({
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search invoices or customers..."
-            className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-200 text-[13px] placeholder:text-gray-300 focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-50 transition-all"
+            className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-200 text-[13px] placeholder:text-gray-300 focus:outline-none focus:border-[color:var(--brand-400)] focus:ring-2 focus:ring-[color:var(--brand-soft)] transition-all"
           />
         </div>
 
@@ -529,7 +529,7 @@ const InvoicesTab: React.FC<Props> = ({
                     className={
                       "ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full " +
                       (isActive
-                        ? "bg-blue-100 text-blue-700"
+                        ? "bg-[var(--brand-100)] text-[color:var(--brand-hover)]"
                         : "bg-gray-200 text-gray-500")
                     }
                   >

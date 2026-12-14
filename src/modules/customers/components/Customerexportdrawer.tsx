@@ -84,7 +84,7 @@ const CustomerExportDrawer: React.FC<Props> = ({
       width={420}
       title={
         <div className="flex items-center gap-2">
-          <HiOutlineDownload className="w-5 h-5 text-blue-600" />
+          <HiOutlineDownload className="w-5 h-5 text-[color:var(--brand-primary)]" />
           <span>Export Customers</span>
         </div>
       }
@@ -95,12 +95,12 @@ const CustomerExportDrawer: React.FC<Props> = ({
           <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-2 block">
             Report
           </label>
-          <div className="flex items-start gap-3 p-3 rounded-xl border-2 border-blue-200 bg-blue-50 ring-4 ring-blue-100">
-            <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 bg-blue-50 text-blue-600">
+          <div className="flex items-start gap-3 p-3 rounded-xl border-2 border-[color:var(--brand-200)] bg-[var(--brand-soft)] ring-4 ring-[color:var(--brand-100)]">
+            <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 bg-[var(--brand-soft)] text-[color:var(--brand-primary)]">
               <HiOutlineUsers className="w-5 h-5" />
             </div>
             <div>
-              <div className="text-[13px] font-semibold text-blue-600">
+              <div className="text-[13px] font-semibold text-[color:var(--brand-primary)]">
                 Customer List
               </div>
               <div className="text-[11px] text-gray-500 mt-0.5 leading-tight">
@@ -115,7 +115,7 @@ const CustomerExportDrawer: React.FC<Props> = ({
 
           {/* Selection/All toggle hint */}
           {hasSelection && (
-            <p className="text-[11px] text-blue-500 mt-2 font-medium">
+            <p className="text-[11px] text-[color:var(--brand-primary)] mt-2 font-medium">
               ✓ Exporting your {selectedCustomers.length} selected customers.
               Close and deselect all to export the full list.
             </p>
@@ -176,9 +176,9 @@ const CustomerExportDrawer: React.FC<Props> = ({
         </div>
 
         {/* Preview */}
-        <div className="bg-gradient-to-br from-blue-50/40 to-gray-50 border border-blue-100 rounded-xl p-4">
+        <div className="bg-gradient-to-br from-[color-mix(in_srgb,var(--brand-soft)_40%,transparent)] to-gray-50 border border-[color:var(--brand-100)] rounded-xl p-4">
           <div className="flex items-center gap-2 mb-2.5">
-            <HiOutlineDocumentText className="w-4 h-4 text-blue-500" />
+            <HiOutlineDocumentText className="w-4 h-4 text-[color:var(--brand-primary)]" />
             <span className="text-[11px] font-bold text-gray-600 uppercase tracking-wider">
               Export Details
             </span>
@@ -235,7 +235,7 @@ const CustomerExportDrawer: React.FC<Props> = ({
               ${
                 isExporting || loading || recordCount === 0
                   ? "bg-gray-100 text-gray-400 cursor-not-allowed"
-                  : "bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-200 active:scale-[0.98]"
+                  : "bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-[color:var(--brand-on-primary)] shadow-lg shadow-[color:var(--brand-200)] active:scale-[0.98]"
               }`}
           >
             {isExporting || loading ? (

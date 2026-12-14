@@ -249,8 +249,8 @@ const InvoiceDrawer: React.FC<InvoiceDrawerProps> = ({
               mono
             />
           </div>
-          <div className="px-4 py-3 rounded-lg bg-blue-50/60 border border-blue-100">
-            <p className="text-xs text-blue-400 font-medium mb-0.5">
+          <div className="px-4 py-3 rounded-lg bg-[color-mix(in_srgb,var(--brand-soft)_60%,transparent)] border border-[color:var(--brand-100)]">
+            <p className="text-xs text-[color:var(--brand-400)] font-medium mb-0.5">
               Description
             </p>
             <p className="text-sm text-slate-700 font-medium">
@@ -303,24 +303,24 @@ const InvoiceDrawer: React.FC<InvoiceDrawerProps> = ({
                       <Table.Summary.Row className="bg-slate-50/60">
                         <Table.Summary.Cell index={0} colSpan={4} align="right">
                           <span className="text-[11px] text-slate-400">
-                            CGST @ 9%
+                            CGST{invoiceData?.gstRate != null && ` @ ${invoiceData.gstRate / 2}%`}
                           </span>
                         </Table.Summary.Cell>
                         <Table.Summary.Cell index={1} align="right">
                           <span className="text-xs text-slate-500 font-mono">
-                            ₹{fmt(Math.round(totalCGST))}
+                            ₹{fmt(totalCGST)}
                           </span>
                         </Table.Summary.Cell>
                       </Table.Summary.Row>
                       <Table.Summary.Row className="bg-slate-50/60">
                         <Table.Summary.Cell index={0} colSpan={4} align="right">
                           <span className="text-[11px] text-slate-400">
-                            SGST @ 9%
+                            SGST{invoiceData?.gstRate != null && ` @ ${invoiceData.gstRate / 2}%`}
                           </span>
                         </Table.Summary.Cell>
                         <Table.Summary.Cell index={1} align="right">
                           <span className="text-xs text-slate-500 font-mono">
-                            ₹{fmt(Math.round(totalSGST))}
+                            ₹{fmt(totalSGST)}
                           </span>
                         </Table.Summary.Cell>
                       </Table.Summary.Row>
@@ -338,7 +338,7 @@ const InvoiceDrawer: React.FC<InvoiceDrawerProps> = ({
                     </Table.Summary.Cell>
                     <Table.Summary.Cell index={1} align="right">
                       <span className="text-sm font-black text-slate-900 font-mono">
-                        ₹{fmt(Math.round(grandTotal))}
+                        ₹{fmt(grandTotal)}
                       </span>
                     </Table.Summary.Cell>
                   </Table.Summary.Row>
@@ -464,7 +464,7 @@ const InvoiceDrawer: React.FC<InvoiceDrawerProps> = ({
                 <span
                   className={`ml-2 px-1.5 py-0.5 rounded text-[9px] font-bold ${
                     showGST
-                      ? "bg-blue-100 text-blue-600"
+                      ? "bg-[var(--brand-100)] text-[color:var(--brand-primary)]"
                       : "bg-slate-100 text-slate-500"
                   }`}
                 >
@@ -564,7 +564,7 @@ const InvoiceDrawer: React.FC<InvoiceDrawerProps> = ({
                   : "Loading invoice…"
                 : "PDF download only available for invoices"
             }
-            className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--brand-primary)] text-[color:var(--brand-on-primary)] text-xs font-semibold hover:bg-[var(--brand-hover)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {downloading ? (
               <>

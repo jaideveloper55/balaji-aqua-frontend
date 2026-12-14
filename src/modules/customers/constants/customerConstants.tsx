@@ -66,8 +66,8 @@ export const CUSTOMER_STAT_CONFIG = [
     key: "total" as const,
     icon: <HiOutlineUsers size={20} />,
     label: "Total Customers",
-    color: "#2563eb",
-    bg: "#eff6ff",
+    color: "var(--brand-primary)",
+    bg: "var(--brand-soft)",
     tooltip: "All customers in your network",
     format: "number" as const,
   },
@@ -102,6 +102,11 @@ export const CUSTOMER_STAT_CONFIG = [
 ] as const;
 
 // ─── Form Field Options ────────────────────────────────────────────────────
+
+export const GSTIN_PATTERN =
+  /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+export const GSTIN_ERROR_MESSAGE =
+  "Enter a 15-character GSTIN, for example 33AABCU9603R1ZX.";
 
 export const CUSTOMER_TYPE_OPTIONS: { value: CustomerType; label: string }[] = [
   { value: "RESIDENTIAL", label: "Residential" },
@@ -150,6 +155,7 @@ export const CUSTOMER_FORM_DEFAULTS = {
   name: "",
   phone: "",
   email: "",
+  gstNumber: "",
   type: "RESIDENTIAL" as CustomerType,
   outstandingBalance: 0,
   deliveryFrequency: "DAILY" as DeliveryFrequency,

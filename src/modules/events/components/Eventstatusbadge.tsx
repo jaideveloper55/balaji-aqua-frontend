@@ -12,9 +12,9 @@ const EVENT_STATUS_META: Record<
   },
   CONFIRMED: {
     label: "Confirmed",
-    bg: "bg-blue-100",
-    text: "text-blue-700",
-    dot: "bg-blue-500",
+    bg: "bg-[var(--brand-100)]",
+    text: "text-[color:var(--brand-hover)]",
+    dot: "bg-[var(--brand-primary)]",
   },
   IN_PROGRESS: {
     label: "In Progress",

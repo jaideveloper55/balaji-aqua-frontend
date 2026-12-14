@@ -37,7 +37,8 @@ const OrgSwitcher: React.FC<OrgSwitcherProps> = ({
             className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm text-gray-600 hover:bg-gray-50 transition-colors"
           >
             <div
-              className={`w-8 h-8 bg-gradient-to-br ${org.theme.gradientFrom} ${org.theme.gradientTo} rounded-lg flex items-center justify-center shrink-0`}
+              style={{ backgroundColor: org.theme.primary }}
+              className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
             >
               <OrgLogo className="text-white" size={14} />
             </div>

@@ -200,6 +200,7 @@ export interface CreateEventOrderPayload {
   // Step 5: Payment
   discount?: number;
   gstEnabled?: boolean;
+  gstRate?: number;
   advancePaid?: number;
   advancePaymentMode?: PaymentMode;
   advanceReferenceId?: string;

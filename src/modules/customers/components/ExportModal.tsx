@@ -119,7 +119,7 @@ const ExportModal: React.FC<ExportModalProps> = ({
               {/* Header */}
               <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                  <div className="w-8 h-8 rounded-lg bg-[var(--brand-soft)] text-[color:var(--brand-primary)] flex items-center justify-center">
                     <HiOutlineDocumentDownload className="text-lg" />
                   </div>
                   <div>
@@ -199,7 +199,7 @@ const ExportModal: React.FC<ExportModalProps> = ({
                 <button
                   onClick={handleExport}
                   disabled={filteredEntries.length === 0 || exporting}
-                  className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--brand-primary)] text-[color:var(--brand-on-primary)] text-xs font-semibold hover:bg-[var(--brand-hover)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   {exporting ? (
                     <>

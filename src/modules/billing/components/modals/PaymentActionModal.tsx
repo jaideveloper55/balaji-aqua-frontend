@@ -114,7 +114,7 @@ const PaymentActionModal = ({ target, isPending, onClose, onSave, onDelete }: Pr
             </button>
             <button type={isDelete ? "button" : "submit"} form={isDelete ? undefined : "edit-payment-form"}
               onClick={isDelete ? onDelete : undefined} disabled={isPending || (!isDelete && !canSave)} aria-busy={isPending}
-              className={`flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${isDelete ? "bg-red-600 hover:bg-red-700 focus-visible:ring-red-500" : "bg-blue-600 hover:bg-blue-700 focus-visible:ring-blue-500"}`}>
+              className={`flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${isDelete ? "bg-red-600 hover:bg-red-700 focus-visible:ring-red-500" : "bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] focus-visible:ring-[color:var(--brand-primary)]"}`}>
               {isPending ? <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> :
                 isDelete ? <HiOutlineTrash className="h-4 w-4" /> : <HiOutlineCheck className="h-4 w-4" />}
               {isPending ? (isDelete ? "Deleting…" : "Saving…") : (isDelete ? (deletesSale ? "Delete invoice & payments" : "Delete payment") : "Save changes")}
@@ -161,10 +161,10 @@ const PaymentActionModal = ({ target, isPending, onClose, onSave, onDelete }: Pr
               </div>
             </div>
             {canCorrectInvoice && (
-              <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
+              <div className="rounded-xl border border-[color:var(--brand-200)] bg-[var(--brand-soft)] p-4">
                 <label className="flex cursor-pointer items-start gap-3">
                   <input type="checkbox" {...register("adjustInvoiceTotal")} disabled={isPending}
-                    className="mt-1 h-4 w-4 rounded border-slate-300 accent-blue-600" />
+                    className="mt-1 h-4 w-4 rounded border-slate-300 accent-[var(--brand-primary)]" />
                   <span>
                     <span className="block text-sm font-semibold text-slate-900">Also update invoice total</span>
                     <span className="mt-1 block text-xs leading-relaxed text-slate-600">
@@ -175,7 +175,7 @@ const PaymentActionModal = ({ target, isPending, onClose, onSave, onDelete }: Pr
                   </span>
                 </label>
                 {adjustInvoiceTotal && validatePaymentAmount(enteredAmount ?? "") === true && (
-                  <p className="mt-3 border-t border-blue-200 pt-3 text-sm text-blue-900">
+                  <p className="mt-3 border-t border-[color:var(--brand-200)] pt-3 text-sm text-[color:var(--brand-primary)]">
                     Invoice total: <strong>{formatCurrency(Number(enteredAmount))}</strong> · Balance: <strong>₹0</strong> · Paid
                   </p>
                 )}

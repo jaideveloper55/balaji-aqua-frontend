@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useLayoutEffect, useState, useRef } from "react";
 import { useLocation, useNavigate, Outlet } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { ORG_CONFIGS } from "../../config/orgConfig";
@@ -37,8 +37,23 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
 
   const allOrgs = Object.values(ORG_CONFIGS);
 
-  const config: any =
+  const config =
     activeCompany?.type === "BEVERAGE" ? allOrgs[1] : allOrgs[0];
+
+  // Body scope includes Ant Design dropdowns, drawers and modals rendered via portals.
+  useLayoutEffect(() => {
+    const style = document.body.style;
+    const properties = {
+      "--brand-primary": config.theme.primary,
+      "--brand-on-primary": config.theme.onPrimary,
+      "--brand-hover": config.theme.primaryHover,
+      "--brand-soft": config.theme.primarySoft,
+    };
+    for (const [name, value] of Object.entries(properties)) style.setProperty(name, value);
+    return () => {
+      for (const name of Object.keys(properties)) style.removeProperty(name);
+    };
+  }, [config]);
 
   const otherOrgs = allOrgs.filter((o: any) => o.id !== config.id);
 
@@ -149,7 +164,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
 
   return (
     <OrgConfigProvider value={config}>
-      <ConfigProvider theme={{ token: { colorPrimary: config.theme.primary } }}>
+      <ConfigProvider theme={{ token: { colorPrimary: config.theme.primary, colorPrimaryHover: config.theme.primaryHover }, components: { Button: { primaryColor: config.theme.onPrimary } } }}>
         <div className="flex h-screen bg-gray-50 overflow-hidden">
           <DesktopSidebar
             config={config}

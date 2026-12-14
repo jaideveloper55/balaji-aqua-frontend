@@ -15,10 +15,10 @@ import type {
 export const ENTRY_MAP: Record<EntryType, EntryStyle> = {
   INVOICE: {
     label: "Invoice",
-    bg: "bg-blue-50",
-    text: "text-blue-700",
-    border: "border-blue-200",
-    dot: "bg-blue-500",
+    bg: "bg-[var(--brand-soft)]",
+    text: "text-[color:var(--brand-hover)]",
+    border: "border-[color:var(--brand-200)]",
+    dot: "bg-[var(--brand-primary)]",
   },
   PAYMENT: {
     label: "Payment",

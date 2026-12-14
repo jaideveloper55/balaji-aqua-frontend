@@ -17,8 +17,8 @@ const CARDS = [
     key: "totalEvents" as const,
     label: "Total Events",
     icon: HiOutlineCalendar,
-    color: "#2563eb",
-    bg: "#eff6ff",
+    color: "var(--brand-primary)",
+    bg: "var(--brand-soft)",
     money: false,
   },
   {

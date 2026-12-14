@@ -38,6 +38,7 @@ function mapToBillingCustomer(c: any): Customer {
     name: c.name,
     phone: c.phone,
     email: c.email ?? "",
+    gstNumber: c.gstNumber ?? undefined,
     type: typeMap[c.type] ?? "Residential",
     status:
       c.status === "ACTIVE"

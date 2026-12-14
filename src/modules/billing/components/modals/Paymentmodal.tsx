@@ -78,7 +78,7 @@ const SPLIT_ROWS: {
   {
     mode: "UPI",
     label: "UPI",
-    icon: <HiMiniQrCode className="w-4 h-4 text-blue-600" />,
+    icon: <HiMiniQrCode className="w-4 h-4 text-[color:var(--brand-primary)]" />,
     needsRef: true,
   },
   {
@@ -406,12 +406,12 @@ const PaymentModal: React.FC<Props> = ({
       footer={modalFooter}
     >
       <div className="space-y-4">
-        <div className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3">
-          <div className="flex items-center gap-2 text-[13px] font-semibold text-blue-900">
+        <div className="rounded-xl border border-[color:var(--brand-100)] bg-[var(--brand-soft)] px-4 py-3">
+          <div className="flex items-center gap-2 text-[13px] font-semibold text-[color:var(--brand-primary)]">
             <HiOutlineCalendar className="h-4 w-4" aria-hidden="true" />
             Bill date: {formatBillDate(invoiceDate)}
           </div>
-          {invoiceDate < getKolkataDate() && <p className="mt-1 text-[12px] text-blue-800">
+          {invoiceDate < getKolkataDate() && <p className="mt-1 text-[12px] text-[color:var(--brand-primary)]">
             Adding a missed bill for {formatBillDate(invoiceDate)}. Payments collected now will be recorded today.
           </p>}
         </div>
@@ -509,7 +509,7 @@ const PaymentModal: React.FC<Props> = ({
                       }))
                     }
                     placeholder={row.label + " reference / transaction ID"}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-200 text-[12px] font-mono placeholder:text-gray-300 focus:outline-none focus:border-blue-400 bg-white"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-200 text-[12px] font-mono placeholder:text-gray-300 focus:outline-none focus:border-[color:var(--brand-400)] bg-white"
                   />
                 )}
               </div>
@@ -537,7 +537,7 @@ const PaymentModal: React.FC<Props> = ({
               {splitExtraForOutstanding > 0 && (
                 <>
                   <div className="h-px bg-gray-200 my-1" />
-                  <div className="flex justify-between text-blue-700">
+                  <div className="flex justify-between text-[color:var(--brand-hover)]">
                     <span>Toward old dues</span>
                     <span className="font-semibold">
                       {formatCurrency(splitExtraForOutstanding)}
@@ -658,7 +658,7 @@ const PaymentModal: React.FC<Props> = ({
                     {extraForOutstanding > 0 && (
                       <>
                         <div className="h-px bg-gray-200 my-1" />
-                        <div className="flex justify-between text-blue-700">
+                        <div className="flex justify-between text-[color:var(--brand-hover)]">
                           <span>Toward old dues</span>
                           <span className="font-semibold">
                             {formatCurrency(extraForOutstanding)}
@@ -738,8 +738,8 @@ const PaymentModal: React.FC<Props> = ({
                             className={
                               "px-3 py-1.5 rounded-lg text-[11px] font-medium border transition-all " +
                               (Math.abs(amountReceived - opt.amount) < 0.01
-                                ? "bg-blue-600 text-white border-blue-600"
-                                : "bg-white text-gray-600 border-gray-200 hover:border-blue-300")
+                                ? "bg-[var(--brand-primary)] text-[color:var(--brand-on-primary)] border-[color:var(--brand-primary)]"
+                                : "bg-white text-gray-600 border-gray-200 hover:border-[color:var(--brand-300)]")
                             }
                           >
                             {opt.label}
@@ -778,7 +778,7 @@ const PaymentModal: React.FC<Props> = ({
                           {extraForOutstanding > 0 && (
                             <>
                               <div className="h-px bg-gray-200 my-1" />
-                              <div className="flex justify-between text-blue-700">
+                              <div className="flex justify-between text-[color:var(--brand-hover)]">
                                 <span>Toward old dues</span>
                                 <span className="font-semibold">
                                   {formatCurrency(extraForOutstanding)}
@@ -830,12 +830,12 @@ const PaymentModal: React.FC<Props> = ({
                         )}
                     </div>
 
-                    <div className="bg-white rounded-xl border-2 border-blue-100 p-4">
+                    <div className="bg-white rounded-xl border-2 border-[color:var(--brand-100)] p-4">
                       <div className="text-center mb-3">
-                        <div className="text-[11px] font-semibold text-blue-600 uppercase tracking-wide mb-1">
+                        <div className="text-[11px] font-semibold text-[color:var(--brand-primary)] uppercase tracking-wide mb-1">
                           Step 1 — Customer Scans
                         </div>
-                        <div className="text-[12px] font-bold text-blue-900">
+                        <div className="text-[12px] font-bold text-[color:var(--brand-primary)]">
                           {"Total: " +
                             formatCurrency(amountReceived || grandTotal)}
                         </div>
@@ -872,7 +872,7 @@ const PaymentModal: React.FC<Props> = ({
                         </div>
                         <button
                           onClick={copyUpiId}
-                          className="text-[11px] font-medium text-blue-600 hover:text-blue-700 px-2 py-1 rounded hover:bg-blue-50"
+                          className="text-[11px] font-medium text-[color:var(--brand-primary)] hover:text-[color:var(--brand-hover)] px-2 py-1 rounded hover:bg-[var(--brand-soft)]"
                         >
                           Copy
                         </button>
@@ -881,8 +881,8 @@ const PaymentModal: React.FC<Props> = ({
                         Works with GPay, PhonePe, Paytm, BHIM & all UPI apps
                       </div>
                     </div>
-                    <div className="bg-blue-50/40 border border-blue-100 rounded-xl p-3.5">
-                      <div className="text-[11px] font-semibold text-blue-600 uppercase tracking-wide mb-1">
+                    <div className="bg-[color-mix(in_srgb,var(--brand-soft)_40%,transparent)] border border-[color:var(--brand-100)] rounded-xl p-3.5">
+                      <div className="text-[11px] font-semibold text-[color:var(--brand-primary)] uppercase tracking-wide mb-1">
                         Step 2 — Enter Reference
                       </div>
                       <div className="text-[12px] text-gray-600 mb-2.5">
@@ -894,11 +894,11 @@ const PaymentModal: React.FC<Props> = ({
                           value={upiReference}
                           onChange={(e) => setUpiReference(e.target.value)}
                           placeholder="e.g. 425912345678 or UPI Ref ID"
-                          className="flex-1 px-3 py-2 rounded-lg border border-gray-200 text-[13px] font-mono placeholder:text-gray-300 focus:outline-none focus:border-blue-400 bg-white"
+                          className="flex-1 px-3 py-2 rounded-lg border border-gray-200 text-[13px] font-mono placeholder:text-gray-300 focus:outline-none focus:border-[color:var(--brand-400)] bg-white"
                         />
                         <button
                           onClick={handleVerifyUPI}
-                          className="px-4 py-2 rounded-lg bg-blue-600 text-white text-[12px] font-semibold hover:bg-blue-700 flex items-center gap-1"
+                          className="px-4 py-2 rounded-lg bg-[var(--brand-primary)] text-[color:var(--brand-on-primary)] text-[12px] font-semibold hover:bg-[var(--brand-hover)] flex items-center gap-1"
                         >
                           <HiOutlineCheck className="w-4 h-4" /> Verify
                         </button>
@@ -1017,10 +1017,10 @@ const PaymentModal: React.FC<Props> = ({
 
         {/* ── Due Date Section ── */}
         {showDueDateSection && (
-          <div className="bg-blue-50/40 border border-blue-100 rounded-xl p-3.5 space-y-2.5">
+          <div className="bg-[color-mix(in_srgb,var(--brand-soft)_40%,transparent)] border border-[color:var(--brand-100)] rounded-xl p-3.5 space-y-2.5">
             <div className="flex items-center gap-2">
-              <HiOutlineCalendar className="w-4 h-4 text-blue-600" />
-              <label className="text-[11px] font-bold text-blue-600 uppercase tracking-wider">
+              <HiOutlineCalendar className="w-4 h-4 text-[color:var(--brand-primary)]" />
+              <label className="text-[11px] font-bold text-[color:var(--brand-primary)] uppercase tracking-wider">
                 Payment Due By
               </label>
             </div>
@@ -1032,8 +1032,8 @@ const PaymentModal: React.FC<Props> = ({
                   className={
                     "px-3 py-1.5 rounded-lg text-[11px] font-medium border transition-all " +
                     (isPresetActive(preset.build)
-                      ? "bg-blue-600 text-white border-blue-600"
-                      : "bg-white text-gray-600 border-gray-200 hover:border-blue-300")
+                      ? "bg-[var(--brand-primary)] text-[color:var(--brand-on-primary)] border-[color:var(--brand-primary)]"
+                      : "bg-white text-gray-600 border-gray-200 hover:border-[color:var(--brand-300)]")
                   }
                 >
                   {preset.label}

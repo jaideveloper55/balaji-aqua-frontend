@@ -1,3 +1,4 @@
+import { useOrgConfig } from "../../../config/OrgThemeContext";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   InputNumber,
@@ -152,6 +153,7 @@ const CreateEventModal = ({
   isSubmitting = false,
   initialData = null,
 }: Props) => {
+  const { gstRate } = useOrgConfig();
   const isEditMode = !!initialData;
   const {
     control,
@@ -299,11 +301,11 @@ const CreateEventModal = ({
   const totals = useMemo(() => {
     const subtotal = lines.reduce((s, l) => s + l.quantity * l.unitPrice, 0);
     const taxable = Math.max(0, subtotal - discount);
-    const gstAmount = gstEnabled ? taxable * 0.18 : 0;
+    const gstAmount = gstEnabled ? (taxable * gstRate) / 100 : 0;
     const totalAmount = taxable + gstAmount;
     const balanceDue = Math.max(0, totalAmount - advancePaid);
     return { subtotal, gstAmount, totalAmount, balanceDue, taxable };
-  }, [lines, discount, gstEnabled, advancePaid]);
+  }, [lines, discount, gstEnabled, gstRate, advancePaid]);
 
   // ─── Step validation ────────────────────────────────────────────────────
   const validateStep = async (step: StepKey): Promise<string | null> => {
@@ -459,6 +461,7 @@ const CreateEventModal = ({
       })),
       discount,
       gstEnabled,
+      gstRate,
       advancePaid: advancePaid > 0 ? advancePaid : undefined,
       advancePaymentMode: advancePaid > 0 ? advanceMode : undefined,
       advanceReferenceId:
@@ -566,7 +569,7 @@ const CreateEventModal = ({
               description="Pick an existing customer or enter new details"
             />
 
-            <div className="border border-blue-100 rounded-xl p-4">
+            <div className="border border-[color:var(--brand-100)] rounded-xl p-4">
               <Field
                 label="Find Existing Customer"
                 hint="Selecting one auto-fills name and phone below"
@@ -716,8 +719,8 @@ const CreateEventModal = ({
             <div className="space-y-2">
               {lines.length === 0 ? (
                 <div className="text-center py-12 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200">
-                  <div className="w-14 h-14 rounded-full bg-blue-100 mx-auto flex items-center justify-center">
-                    <HiOutlineArchive className="w-7 h-7 text-blue-500" />
+                  <div className="w-14 h-14 rounded-full bg-[var(--brand-100)] mx-auto flex items-center justify-center">
+                    <HiOutlineArchive className="w-7 h-7 text-[color:var(--brand-primary)]" />
                   </div>
                   <div className="text-sm font-semibold text-slate-700 mt-3">
                     No items added yet
@@ -728,7 +731,7 @@ const CreateEventModal = ({
                   <button
                     type="button"
                     onClick={addLine}
-                    className="mt-4 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium inline-flex items-center gap-2 transition shadow-sm"
+                    className="mt-4 px-4 py-2 rounded-lg bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-[color:var(--brand-on-primary)] text-sm font-medium inline-flex items-center gap-2 transition shadow-sm"
                   >
                     <HiOutlinePlus /> Add First Item
                   </button>
@@ -738,7 +741,7 @@ const CreateEventModal = ({
                   {lines.map((line, idx) => (
                     <div
                       key={idx}
-                      className="grid grid-cols-12 gap-2 items-center p-3 bg-white border border-slate-200 rounded-xl hover:border-blue-300 transition"
+                      className="grid grid-cols-12 gap-2 items-center p-3 bg-white border border-slate-200 rounded-xl hover:border-[color:var(--brand-300)] transition"
                     >
                       <div className="col-span-12 md:col-span-5">
                         <Spin spinning={loadingProducts} size="small">
@@ -833,7 +836,7 @@ const CreateEventModal = ({
                   <button
                     type="button"
                     onClick={addLine}
-                    className="w-full py-2.5 rounded-xl border-2 border-dashed border-slate-300 text-slate-600 hover:border-blue-400 hover:bg-blue-50 hover:text-blue-600 transition flex items-center justify-center gap-2 text-sm font-medium"
+                    className="w-full py-2.5 rounded-xl border-2 border-dashed border-slate-300 text-slate-600 hover:border-[color:var(--brand-400)] hover:bg-[var(--brand-soft)] hover:text-[color:var(--brand-primary)] transition flex items-center justify-center gap-2 text-sm font-medium"
                   >
                     <HiOutlinePlus /> Add Another Item
                   </button>
@@ -884,10 +887,10 @@ const CreateEventModal = ({
                 <div className="flex items-center justify-between p-4 rounded-xl bg-slate-50 border border-slate-100">
                   <div>
                     <div className="font-medium text-slate-800">
-                      Apply GST (18%)
+                      Apply GST ({gstRate}%)
                     </div>
                     <div className="text-xs text-slate-500 mt-0.5">
-                      CGST 9% + SGST 9% on items after discount
+                      CGST {gstRate / 2}% + SGST {gstRate / 2}% on items after discount
                     </div>
                   </div>
                   <Switch checked={gstEnabled} onChange={setGstEnabled} />
@@ -937,8 +940,8 @@ const CreateEventModal = ({
                             }}
                             className={`flex flex-col items-center gap-1 py-3 rounded-xl border-2 text-sm font-medium transition ${
                               active
-                                ? "border-blue-600 bg-blue-50 text-blue-700"
-                                : "border-slate-200 bg-white text-slate-600 hover:border-blue-300"
+                                ? "border-[color:var(--brand-primary)] bg-[var(--brand-soft)] text-[color:var(--brand-hover)]"
+                                : "border-slate-200 bg-white text-slate-600 hover:border-[color:var(--brand-300)]"
                             }`}
                           >
                             <Icon className="w-5 h-5" />
@@ -988,6 +991,7 @@ const CreateEventModal = ({
                   subtotal={totals.subtotal}
                   discount={discount}
                   gstEnabled={gstEnabled}
+                  gstRate={gstRate}
                   gstAmount={totals.gstAmount}
                   totalAmount={totals.totalAmount}
                   advancePaid={advancePaid}
@@ -1030,7 +1034,7 @@ const CreateEventModal = ({
           <button
             type="button"
             onClick={goNext}
-            className="px-5 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm transition shadow-sm flex items-center gap-2"
+            className="px-5 py-2.5 rounded-lg bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-[color:var(--brand-on-primary)] font-medium text-sm transition shadow-sm flex items-center gap-2"
           >
             Continue <HiOutlineArrowRight />
           </button>
@@ -1131,7 +1135,7 @@ const StepIndicator = ({
                       hasError
                         ? "bg-red-100 text-red-600 ring-2 ring-red-200"
                         : isActive
-                        ? "bg-blue-600 text-white ring-4 ring-blue-100 shadow-md"
+                        ? "bg-[var(--brand-primary)] text-[color:var(--brand-on-primary)] ring-4 ring-[color:var(--brand-100)] shadow-md"
                         : isComplete
                         ? "bg-emerald-500 text-white"
                         : "bg-slate-100 text-slate-400 group-hover:bg-slate-200"
@@ -1149,7 +1153,7 @@ const StepIndicator = ({
                   <span
                     className={`text-xs font-semibold transition-colors ${
                       isActive
-                        ? "text-blue-600"
+                        ? "text-[color:var(--brand-primary)]"
                         : isComplete
                         ? "text-slate-700"
                         : hasError
@@ -1225,6 +1229,7 @@ const SummaryCard = ({
   subtotal,
   discount,
   gstEnabled,
+  gstRate,
   gstAmount,
   totalAmount,
   advancePaid,
@@ -1234,14 +1239,15 @@ const SummaryCard = ({
   subtotal: number;
   discount: number;
   gstEnabled: boolean;
+  gstRate: number;
   gstAmount: number;
   totalAmount: number;
   advancePaid: number;
   balanceDue: number;
   securityDeposit: number;
 }) => (
-  <div className="bg-gradient-to-br from-blue-600 to-cyan-600 rounded-2xl p-5 text-white sticky top-4">
-    <div className="text-[10px] font-semibold tracking-wider text-blue-100 uppercase mb-3">
+  <div className="bg-[var(--brand-primary)] rounded-2xl p-5 text-[color:var(--brand-on-primary)] sticky top-4">
+    <div className="text-[10px] font-semibold tracking-wider text-[color:var(--brand-100)] uppercase mb-3">
       Order Summary
     </div>
     <div className="space-y-2 text-sm">
@@ -1249,7 +1255,7 @@ const SummaryCard = ({
       {discount > 0 && (
         <Row label="Discount" value={`− ${formatINR(discount)}`} negative />
       )}
-      {gstEnabled && <Row label="GST (18%)" value={formatINR(gstAmount)} />}
+      {gstEnabled && <Row label={`GST (${gstRate}%)`} value={formatINR(gstAmount)} />}
       <div className="h-px bg-white/20 my-2" />
       <Row label="Total" value={formatINR(totalAmount)} bold large />
       {advancePaid > 0 && (
@@ -1268,7 +1274,7 @@ const SummaryCard = ({
             value={formatINR(securityDeposit)}
             small
           />
-          <p className="text-[10px] text-blue-100 mt-1">
+          <p className="text-[10px] text-[color:var(--brand-100)] mt-1">
             Refundable on equipment return
           </p>
         </div>
@@ -1299,7 +1305,7 @@ const Row = ({
       large ? "text-base" : small ? "text-xs" : "text-sm"
     }`}
   >
-    <span className={highlight ? "text-amber-100" : "text-blue-100"}>
+    <span className={highlight ? "text-amber-100" : "text-[color:var(--brand-100)]"}>
       {label}
     </span>
     <span

@@ -105,6 +105,12 @@ const InvoiceDetailDrawer: React.FC<Props> = ({
                   <span>· {invoice.customerPhone}</span>
                 )}
               </div>
+              {invoice.customerGstNumber && invoice.customerType !== "Walk-in" && (
+                <div className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700">
+                  <span className="uppercase tracking-wide text-emerald-600">Customer GSTIN</span>
+                  <span className="font-mono">{invoice.customerGstNumber}</span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -155,7 +161,7 @@ const InvoiceDetailDrawer: React.FC<Props> = ({
             </div>
             {invoice.gst > 0 && (
               <div className="flex justify-between text-[13px]">
-                <span className="text-gray-500">GST (18%)</span>
+                <span className="text-gray-500">GST{invoice.gstRate != null && ` (${invoice.gstRate}%)`}</span>
                 <span className="text-gray-700 font-medium">
                   +{formatCurrency(invoice.gst)}
                 </span>

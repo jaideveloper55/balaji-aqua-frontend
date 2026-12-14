@@ -1,3 +1,4 @@
+import { useOrgConfig } from "../../../../config/OrgThemeContext";
 import React, { RefObject } from "react";
 import { Spin, Switch } from "antd";
 import { CartItem, Customer, CustomerMode } from "../../types/billing";
@@ -48,6 +49,7 @@ interface Props {
 }
 
 const POSTab: React.FC<Props> = (p) => {
+  const { gstRate } = useOrgConfig();
   return (
     <div className="flex flex-col lg:flex-row lg:h-[calc(100dvh-130px)] min-h-0">
       <div className="w-full lg:w-1/2 flex flex-col min-h-[420px] lg:min-h-0 py-5 overflow-hidden lg:border-r border-gray-100">
@@ -90,7 +92,7 @@ const POSTab: React.FC<Props> = (p) => {
 
         <div className="bg-white border-t border-gray-100 px-5 py-2.5 flex items-center justify-end shrink-0">
           <div className="flex items-center gap-2">
-            <span className="text-[11px] text-gray-500">GST 18%</span>
+            <span className="text-[11px] text-gray-500">GST {gstRate}%</span>
             <Switch
               size="small"
               checked={p.includeGST}

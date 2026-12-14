@@ -220,8 +220,8 @@ const CollectionTab: React.FC<Props> = ({
     {
       label: "UPI",
       amount: safeUPI,
-      color: "bg-blue-500",
-      icon: <HiMiniQrCode className="w-4 h-4 text-blue-600" />,
+      color: "bg-[var(--brand-primary)]",
+      icon: <HiMiniQrCode className="w-4 h-4 text-[color:var(--brand-primary)]" />,
     },
     {
       label: "Bank Transfer",

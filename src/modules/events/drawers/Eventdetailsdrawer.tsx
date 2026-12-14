@@ -91,7 +91,7 @@ const EventDetailsDrawer = ({
       closable={false}
       styles={{ body: { padding: 0 }, header: { display: "none" } }}
     >
-      <div className="bg-blue-500 text-white p-6">
+      <div className="bg-[var(--brand-primary)] text-[color:var(--brand-on-primary)] p-6">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 mb-2">
@@ -101,7 +101,7 @@ const EventDetailsDrawer = ({
             <h2 className="text-2xl font-bold tracking-tight truncate">
               {e.eventName}
             </h2>
-            <div className="text-blue-100 text-sm mt-1 font-mono">
+            <div className="text-[color:var(--brand-100)] text-sm mt-1 font-mono">
               {e.eventNumber}
             </div>
           </div>
@@ -117,19 +117,19 @@ const EventDetailsDrawer = ({
         {/* Money summary tiles */}
         <div className="mt-5 grid grid-cols-3 gap-3">
           <div className="bg-white/15 backdrop-blur rounded-xl px-3 py-2">
-            <div className="text-[10px] font-semibold tracking-wider text-blue-100">
+            <div className="text-[10px] font-semibold tracking-wider text-[color:var(--brand-100)]">
               TOTAL
             </div>
             <div className="text-lg font-bold">{formatINR(e.totalAmount)}</div>
           </div>
           <div className="bg-white/15 backdrop-blur rounded-xl px-3 py-2">
-            <div className="text-[10px] font-semibold tracking-wider text-blue-100">
+            <div className="text-[10px] font-semibold tracking-wider text-[color:var(--brand-100)]">
               ADVANCE
             </div>
             <div className="text-lg font-bold">{formatINR(e.advancePaid)}</div>
           </div>
           <div className="bg-white/15 backdrop-blur rounded-xl px-3 py-2">
-            <div className="text-[10px] font-semibold tracking-wider text-blue-100">
+            <div className="text-[10px] font-semibold tracking-wider text-[color:var(--brand-100)]">
               BALANCE DUE
             </div>
             <div className="text-lg font-bold">{formatINR(e.balanceDue)}</div>

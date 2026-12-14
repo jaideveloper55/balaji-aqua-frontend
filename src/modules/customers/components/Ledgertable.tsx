@@ -310,8 +310,8 @@ const LedgerTable: React.FC<LedgerTableProps> = ({ customerId }) => {
         />
         <CustomStatCard
           icon={<HiOutlineClipboardList size={22} />}
-          color="#3b82f6"
-          bg="#eff6ff"
+          color="var(--brand-primary)"
+          bg="var(--brand-soft)"
           value={filtered.length}
           label="Total Entries"
         />
@@ -321,7 +321,7 @@ const LedgerTable: React.FC<LedgerTableProps> = ({ customerId }) => {
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+            <div className="w-7 h-7 rounded-lg bg-[var(--brand-soft)] text-[color:var(--brand-primary)] flex items-center justify-center">
               <HiOutlineDocumentText className="text-sm" />
             </div>
             <h3 className="text-sm font-bold text-slate-800">Account Ledger</h3>
@@ -336,7 +336,7 @@ const LedgerTable: React.FC<LedgerTableProps> = ({ customerId }) => {
             />
             <button
               onClick={() => setShowExportModal(true)}
-              className="flex items-center gap-1.5 px-4 py-[7px] rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 active:bg-blue-800 transition-colors whitespace-nowrap"
+              className="flex items-center gap-1.5 px-4 py-[7px] rounded-lg bg-[var(--brand-primary)] text-[color:var(--brand-on-primary)] text-xs font-semibold hover:bg-[var(--brand-hover)] active:bg-[var(--brand-primary)] transition-colors whitespace-nowrap"
             >
               <HiOutlineDownload className="text-sm" /> Export
             </button>
@@ -352,7 +352,7 @@ const LedgerTable: React.FC<LedgerTableProps> = ({ customerId }) => {
               placeholder="Search description or ref..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 pr-8 py-[7px] w-60 rounded-lg border border-slate-200 text-xs text-slate-700 placeholder:text-slate-400 focus:ring-2 focus:ring-blue-100 focus:border-blue-400 outline-none transition-all"
+              className="pl-9 pr-8 py-[7px] w-60 rounded-lg border border-slate-200 text-xs text-slate-700 placeholder:text-slate-400 focus:ring-2 focus:ring-[color:var(--brand-100)] focus:border-[color:var(--brand-400)] outline-none transition-all"
             />
             {search && (
               <button

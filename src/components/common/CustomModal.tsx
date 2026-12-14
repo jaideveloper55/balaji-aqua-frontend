@@ -58,8 +58,8 @@ const SIZE_MAP: Record<ModalSize, string> = {
 
 const TONE_MAP: Record<IconTone, { bg: string; gradient: string }> = {
   blue: {
-    bg: "bg-blue-600",
-    gradient: "from-blue-50/80 via-white to-blue-50/80",
+    bg: "bg-[var(--brand-primary)]",
+    gradient: "from-[color-mix(in_srgb,var(--brand-soft)_80%,transparent)] via-white to-[color-mix(in_srgb,var(--brand-soft)_80%,transparent)]",
   },
   green: {
     bg: "bg-emerald-600",

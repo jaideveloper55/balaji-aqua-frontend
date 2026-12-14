@@ -21,7 +21,7 @@ const GSTToggle: React.FC<GSTToggleProps> = ({ showGST, onToggle }) => {
         aria-label="Toggle GST display"
         className={`flex items-center gap-2 px-3.5 py-[7px] rounded-xl border text-[12px] font-semibold transition-all duration-200 whitespace-nowrap ${
           showGST
-            ? "bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100"
+            ? "bg-[var(--brand-soft)] border-[color:var(--brand-200)] text-[color:var(--brand-hover)] hover:bg-[var(--brand-100)]"
             : "bg-slate-50 border-slate-200 text-slate-500 hover:bg-slate-100"
         }`}
       >
@@ -29,7 +29,7 @@ const GSTToggle: React.FC<GSTToggleProps> = ({ showGST, onToggle }) => {
         <span>{showGST ? "With GST" : "Excl. GST"}</span>
         <span
           className={`relative w-8 h-4 rounded-full transition-colors duration-200 flex-shrink-0 ${
-            showGST ? "bg-blue-500" : "bg-slate-300"
+            showGST ? "bg-[var(--brand-primary)]" : "bg-slate-300"
           }`}
         >
           <span

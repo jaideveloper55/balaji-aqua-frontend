@@ -135,10 +135,10 @@ const colorClasses: Record<
   { bg: string; text: string; border: string; ring: string }
 > = {
   blue: {
-    bg: "bg-blue-50",
-    text: "text-blue-600",
-    border: "border-blue-200",
-    ring: "ring-blue-100",
+    bg: "bg-[var(--brand-soft)]",
+    text: "text-[color:var(--brand-primary)]",
+    border: "border-[color:var(--brand-200)]",
+    ring: "ring-[color:var(--brand-100)]",
   },
   green: {
     bg: "bg-emerald-50",
@@ -303,7 +303,7 @@ const ExportDrawer: React.FC<Props> = ({
       width={500}
       title={
         <div className="flex items-center gap-2">
-          <HiOutlineDownload className="w-5 h-5 text-blue-600" />
+          <HiOutlineDownload className="w-5 h-5 text-[color:var(--brand-primary)]" />
           <span>Export Report</span>
         </div>
       }
@@ -364,7 +364,7 @@ const ExportDrawer: React.FC<Props> = ({
                   className={`px-3 py-1.5 rounded-lg text-[11px] font-medium transition-colors
                     ${
                       activePreset === preset.label
-                        ? "bg-blue-50 text-blue-700 border border-blue-200"
+                        ? "bg-[var(--brand-soft)] text-[color:var(--brand-hover)] border border-[color:var(--brand-200)]"
                         : "bg-gray-50 text-gray-600 border border-transparent hover:border-gray-200"
                     }`}
                 >
@@ -442,9 +442,9 @@ const ExportDrawer: React.FC<Props> = ({
         </div>
 
         {/* Preview */}
-        <div className="bg-gradient-to-br from-blue-50/40 to-gray-50 border border-blue-100 rounded-xl p-4">
+        <div className="bg-gradient-to-br from-[color-mix(in_srgb,var(--brand-soft)_40%,transparent)] to-gray-50 border border-[color:var(--brand-100)] rounded-xl p-4">
           <div className="flex items-center gap-2 mb-2.5">
-            <HiOutlineDocumentText className="w-4 h-4 text-blue-500" />
+            <HiOutlineDocumentText className="w-4 h-4 text-[color:var(--brand-primary)]" />
             <span className="text-[11px] font-bold text-gray-600 uppercase tracking-wider">
               Export Details
             </span>
@@ -483,7 +483,7 @@ const ExportDrawer: React.FC<Props> = ({
               <span
                 className={`font-semibold text-[12px] ${
                   reportType === "invoices"
-                    ? "text-blue-700"
+                    ? "text-[color:var(--brand-hover)]"
                     : "text-emerald-700"
                 }`}
               >
@@ -509,7 +509,7 @@ const ExportDrawer: React.FC<Props> = ({
               ${
                 isExporting
                   ? "bg-gray-100 text-gray-400 cursor-not-allowed"
-                  : "bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-200 active:scale-[0.98]"
+                  : "bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-[color:var(--brand-on-primary)] shadow-lg shadow-[color:var(--brand-200)] active:scale-[0.98]"
               }`}
           >
             {isExporting ? (

@@ -12,10 +12,12 @@ import CustomDateRange from "../../../components/common/CustomDateRange";
 import CustomModal from "../../../components/common/CustomModal";
 import { getDashboardSummaryApi } from "../api/Dashboard.api";
 import {
-  exportDashboardPdf,
   exportDashboardXlsx,
 } from "../types/Dashboardreport";
 
+import { exportDashboardPdf } from "../utils/dashboardPdf";
+import { useAuthStore } from "../../../store/auth.store";
+import { TENANT_CONFIG } from "../../auth/constants/constants";
 type FormatKey = "pdf" | "xlsx";
 
 interface ExportFormValues {
@@ -28,6 +30,8 @@ interface Props {
 }
 
 const DashboardExportModal: React.FC<Props> = ({ open, onClose }) => {
+  const tenant = useAuthStore((state) => state.getActiveTenant());
+  const companyName = useAuthStore((state) => state.getActiveCompany()?.name) ?? TENANT_CONFIG[tenant].name;
   const [format, setFormat] = useState<FormatKey>("pdf");
   const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +60,7 @@ const DashboardExportModal: React.FC<Props> = ({ open, onClose }) => {
       const data: DashboardSummary = res.data;
 
       if (format === "pdf") {
-        exportDashboardPdf(data, dateFrom, dateTo);
+        await exportDashboardPdf(data, dateFrom, dateTo, tenant, companyName);
       } else {
         await exportDashboardXlsx(data, dateFrom, dateTo);
       }

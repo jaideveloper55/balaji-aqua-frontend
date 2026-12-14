@@ -13,6 +13,7 @@ export interface Customer {
   customerId: string;
   phone: string;
   email: string;
+  gstNumber?: string;
   type: "Residential" | "Commercial" | "Industrial" | "Walk-in";
   status: "Active" | "Inactive" | "Pending";
   outstanding: number;
@@ -47,6 +48,7 @@ export interface Product {
 }
 
 export interface CartItem {
+  product?: { stock: number; reserved: number };
   id: string;
   productId: string;
   productName: string;
@@ -81,11 +83,13 @@ export interface Invoice {
   eventNumber?: string | null;
   eventName?: string | null;
   customerPhone?: string;
+  customerGstNumber?: string;
   customerAddress?: string;
   items: InvoiceItem[];
   subtotal: number;
   dateRaw: string | null;
   gst: number;
+  gstRate?: number;
   dueDate: string | null;
   dueDateRaw?: string | null;
   overdueDays: number;

@@ -14,7 +14,7 @@ const navItemClasses = (
     "relative flex items-center gap-3 mx-2.5 rounded-xl transition-all duration-200 group/item";
   const sizing = expanded ? "px-3 py-2.5" : "justify-center px-0 py-2.5";
   const state = isActive
-    ? `${theme.activeBg} text-white shadow-lg ${theme.activeShadow}`
+    ? `${theme.activeBg} text-[color:var(--brand-on-primary)] shadow-lg ${theme.activeShadow}`
     : `text-gray-500 ${theme.hoverBg} hover:text-gray-700`;
   return `${base} ${sizing} ${state}`;
 };
@@ -92,7 +92,7 @@ const SidebarNav: React.FC<SidebarNavProps> = ({
                     size={19}
                     className={`shrink-0 transition-colors duration-200 ${
                       isActive
-                        ? "text-white"
+                        ? "text-[color:var(--brand-on-primary)]"
                         : `text-gray-400 ${theme.iconGroupHover}`
                     }`}
                   />
@@ -111,7 +111,7 @@ const SidebarNav: React.FC<SidebarNavProps> = ({
                   {isActive && expanded && (
                     <FiChevronRight
                       size={14}
-                      className="ml-auto text-white/60 shrink-0"
+                      className="ml-auto text-[color:var(--brand-on-primary)] opacity-75 shrink-0"
                     />
                   )}
                 </Link>

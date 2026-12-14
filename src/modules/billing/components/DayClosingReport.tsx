@@ -191,7 +191,7 @@ const DayClosingReport = forwardRef<HTMLDivElement, Props>(
                     label="UPI"
                     value={formatCurrency(data.upiCollected)}
                     icon={
-                      <HiMiniQrCode className="w-3.5 h-3.5 text-blue-500" />
+                      <HiMiniQrCode className="w-3.5 h-3.5 text-[color:var(--brand-primary)]" />
                     }
                   />
                   <SummaryRow
@@ -425,7 +425,7 @@ const DayClosingReport = forwardRef<HTMLDivElement, Props>(
                 <ClosingRow
                   label="UPI"
                   value={formatCurrency(data.upiCollected)}
-                  icon={<HiMiniQrCode className="w-3.5 h-3.5 text-blue-500" />}
+                  icon={<HiMiniQrCode className="w-3.5 h-3.5 text-[color:var(--brand-primary)]" />}
                 />
                 <ClosingRow
                   label="Bank Transfer"

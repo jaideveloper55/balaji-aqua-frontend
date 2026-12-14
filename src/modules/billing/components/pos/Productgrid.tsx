@@ -24,7 +24,7 @@ interface Props {
 function getCategoryIcon(categoryName: string = "") {
   const name = categoryName.toLowerCase();
   if (name.includes("can") || name.includes("jar"))
-    return <HiOutlineArchiveBox className="w-5 h-5 text-blue-500" />;
+    return <HiOutlineArchiveBox className="w-5 h-5 text-[color:var(--brand-primary)]" />;
   if (name.includes("bottle") || name.includes("water"))
     return <HiOutlineBeaker className="w-5 h-5 text-cyan-500" />;
   return <HiOutlineCube className="w-5 h-5 text-slate-400" />;
@@ -32,7 +32,7 @@ function getCategoryIcon(categoryName: string = "") {
 
 function getCategoryBg(categoryName: string = "") {
   const name = categoryName.toLowerCase();
-  if (name.includes("can") || name.includes("jar")) return "bg-blue-50";
+  if (name.includes("can") || name.includes("jar")) return "bg-[var(--brand-soft)]";
   if (name.includes("bottle") || name.includes("water")) return "bg-cyan-50";
   return "bg-slate-50";
 }
@@ -84,15 +84,17 @@ const ProductGrid: React.FC<Props> = ({
             const { price, isCustom } = getEffectivePrice(product);
             const cartItem = cart.find((c) => c.productId === product.id);
             const categoryName = product.category?.name ?? "";
-            // Visual stock hint — subtract what's already in cart
-            const displayStock = product.stock - (cartItem?.quantity ?? 0);
+            const sellable = Math.max(0, product.stock - product.reserved);
+            const displayStock = Math.max(0, sellable - (cartItem?.quantity ?? 0));
 
             return (
-              <div
+              <button
+                type="button"
+                disabled={displayStock === 0}
                 key={product.id}
                 onClick={() => onAddToCart(product)}
                 className={`group relative bg-white rounded-xl border-2 p-3.5
-                  cursor-pointer transition-all duration-150
+                  text-left cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 transition-all duration-150
                   ${
                     cartItem
                       ? "border-emerald-300 bg-emerald-50/30 shadow-sm"
@@ -105,7 +107,7 @@ const ProductGrid: React.FC<Props> = ({
                     className={`text-[10px] font-medium px-1.5 py-0.5 rounded-md
                     ${getStockStyle(displayStock)}`}
                   >
-                    {displayStock} left
+                    {sellable === 0 ? "Out of stock" : displayStock === 0 ? "All in cart" : displayStock + " left"}
                   </span>
                 </div>
 
@@ -157,12 +159,12 @@ const ProductGrid: React.FC<Props> = ({
                   <div
                     className="w-7 h-7 rounded-lg bg-emerald-500 text-white
                     flex items-center justify-center
-                    opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+                    opacity-0 group-enabled:group-hover:opacity-100 transition-opacity shrink-0"
                   >
                     <HiOutlinePlus className="w-3.5 h-3.5" />
                   </div>
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>

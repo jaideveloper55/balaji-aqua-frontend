@@ -11,6 +11,10 @@ import {
 import CustomInput from "../../../../components/common/CustomInput";
 import CustomModal from "../../../../components/common/CustomModal";
 import CustomSelect from "../../../../components/common/CustomSelect";
+import {
+  GSTIN_ERROR_MESSAGE,
+  GSTIN_PATTERN,
+} from "../../../customers/constants/customerConstants";
 export type CustomerType = "RESIDENTIAL" | "COMMERCIAL" | "INDUSTRIAL";
 export type DeliveryFrequency = "DAILY" | "WEEKLY" | "MONTHLY" | "ON_DEMAND";
 export type PaymentMode = "CASH" | "UPI" | "BANK_TRANSFER" | "CREDIT";
@@ -19,6 +23,7 @@ export interface CustomerFormValues {
   name: string;
   phone: string;
   email?: string;
+  gstNumber?: string;
   type: CustomerType;
   outstandingBalance: number;
   deliveryFrequency: DeliveryFrequency;
@@ -42,6 +47,7 @@ const DEFAULT_VALUES: CustomerFormValues = {
   name: "",
   phone: "",
   email: "",
+  gstNumber: "",
   type: "RESIDENTIAL",
   outstandingBalance: 0,
   deliveryFrequency: "ON_DEMAND",
@@ -100,7 +106,12 @@ const QuickAddCustomerModal: React.FC<Props> = ({
   });
 
   const onSubmit = (data: CustomerFormValues) => {
-    createMutation.mutate(data);
+    const { gstNumber: rawGstNumber, ...rest } = data;
+    const gstNumber = rawGstNumber?.trim().toUpperCase();
+    createMutation.mutate({
+      ...rest,
+      ...(gstNumber ? { gstNumber } : {}),
+    });
   };
 
   const beforeClose = async () => {
@@ -226,6 +237,24 @@ const QuickAddCustomerModal: React.FC<Props> = ({
                 { value: "COMMERCIAL", label: "🏢 Commercial" },
                 { value: "INDUSTRIAL", label: "🏭 Industrial" },
               ]}
+            />
+            <CustomInput
+              name="gstNumber"
+              control={control}
+              label="GST Number (optional)"
+              placeholder="33AABCU9603R1ZX"
+              errors={errors}
+              transformValue={(value) => value.toUpperCase()}
+              rules={{
+                validate: (value: string) => {
+                  const gstNumber = value?.trim().toUpperCase();
+                  return (
+                    !gstNumber ||
+                    GSTIN_PATTERN.test(gstNumber) ||
+                    GSTIN_ERROR_MESSAGE
+                  );
+                },
+              }}
             />
           </div>
         </div>

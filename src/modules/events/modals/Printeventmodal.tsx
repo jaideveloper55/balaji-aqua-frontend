@@ -163,7 +163,7 @@ const PrintEventModal = ({ event, open, onClose, company }: Props) => {
 
       {event.gstEnabled && totalGst > 0 && (
         <Row
-          label={`GST (${event.gstRate ?? 18}%)`}
+          label={event.gstRate == null ? "GST" : `GST (${event.gstRate}%)`}
           value={formatINR(totalGst)}
         />
       )}
@@ -252,9 +252,9 @@ const PrintEventModal = ({ event, open, onClose, company }: Props) => {
         </button>
         <button
           onClick={handlePrint}
-          className="flex-1 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700
+          className="flex-1 px-5 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)]
             text-white font-semibold text-sm transition shadow-sm
-            shadow-blue-500/25 flex items-center justify-center gap-2
+            shadow-[color:color-mix(in_srgb,var(--brand-primary)_25%,transparent)] flex items-center justify-center gap-2
             whitespace-nowrap"
         >
           <HiOutlinePrinter className="w-4 h-4" /> Print Receipt

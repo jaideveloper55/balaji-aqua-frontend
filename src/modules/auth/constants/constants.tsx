@@ -1,3 +1,4 @@
+import { brandPalettes } from "../../../config/brandPalette";
 import type { TenantId } from "../types/Auth";
 
 export interface TenantFeature {
@@ -25,6 +26,17 @@ export interface TenantConfig {
   features: TenantFeature[];
 }
 
+function authTheme(palette: (typeof brandPalettes)[TenantId]) {
+  return {
+    accent: palette.primary,
+    accentHover: palette.hover,
+    accentSoft: palette.tint,
+    gradientFrom: palette.primary,
+    gradientVia: palette.primary,
+    gradientTo: palette.hover,
+  };
+}
+
 // ─── CONFIGS ──────────────────────────────────────────────────────────────
 export const TENANT_CONFIG: Record<TenantId, TenantConfig> = {
   "sri-balaji-aqua": {
@@ -32,12 +44,7 @@ export const TENANT_CONFIG: Record<TenantId, TenantConfig> = {
     name: "Sri Balaji Aqua Water",
     shortName: "Aqua",
     tagline: "Premium Water Solutions",
-    accent: "#0077B6",
-    accentHover: "#005F8A",
-    accentSoft: "rgba(0,119,182,0.08)",
-    gradientFrom: "#023E58",
-    gradientVia: "#0077B6",
-    gradientTo: "#00A8E8",
+    ...authTheme(brandPalettes["sri-balaji-aqua"]),
     description:
       "End-to-end water delivery management — billing, routing, and customer ops in one unified platform.",
     features: [
@@ -52,12 +59,7 @@ export const TENANT_CONFIG: Record<TenantId, TenantConfig> = {
     name: "Royal Beverage",
     shortName: "Beverage",
     tagline: "Refreshing Drinks Division",
-    accent: "#059669",
-    accentHover: "#047857",
-    accentSoft: "rgba(5,150,105,0.08)",
-    gradientFrom: "#022C22",
-    gradientVia: "#059669",
-    gradientTo: "#34D399",
+    ...authTheme(brandPalettes["royal-beverage"]),
     description:
       "Complete beverage distribution — inventory, dispatch, and real-time delivery tracking at scale.",
     features: [

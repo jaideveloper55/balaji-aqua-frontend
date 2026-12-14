@@ -17,6 +17,8 @@ import {
   PAYMENT_MODE_OPTIONS,
   STATE_OPTIONS,
   CUSTOMER_FORM_DEFAULTS,
+  GSTIN_ERROR_MESSAGE,
+  GSTIN_PATTERN,
 } from "../constants/customerConstants";
 import CustomTextArea from "../../../components/common/Customtextarea";
 
@@ -45,8 +47,17 @@ const CustomerForm: React.FC<CustomerFormProps> = ({
     defaultValues: { ...CUSTOMER_FORM_DEFAULTS, ...defaultValues },
   });
 
+  const handleFormSubmit = (data: CustomerFormValues) => {
+    const { gstNumber: rawGstNumber, ...rest } = data;
+    const gstNumber = rawGstNumber?.trim().toUpperCase();
+    onSubmit({
+      ...rest,
+      ...(gstNumber ? { gstNumber } : {}),
+    });
+  };
+
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">
+    <form onSubmit={handleSubmit(handleFormSubmit)} className="flex flex-col gap-5">
       <section>
         <SectionLabel
           icon={HiOutlineUser}
@@ -102,6 +113,24 @@ const CustomerForm: React.FC<CustomerFormProps> = ({
             isrequired
             size="large"
             rules={REQUIRED("Type")}
+          />
+          <CustomInput
+            name="gstNumber"
+            control={control}
+            label="GST Number (optional)"
+            placeholder="33AABCU9603R1ZX"
+            errors={errors}
+            transformValue={(value) => value.toUpperCase()}
+            rules={{
+              validate: (value: string) => {
+                const gstNumber = value?.trim().toUpperCase();
+                return (
+                  !gstNumber ||
+                  GSTIN_PATTERN.test(gstNumber) ||
+                  GSTIN_ERROR_MESSAGE
+                );
+              },
+            }}
           />
         </div>
       </section>
@@ -251,7 +280,7 @@ const CustomerForm: React.FC<CustomerFormProps> = ({
             htmlType="submit"
             size="middle"
             loading={loading}
-            className="!bg-blue-600 hover:!bg-blue-700 !rounded-lg !font-semibold !shadow-sm !shadow-blue-200"
+            className="!bg-[var(--brand-primary)] hover:!bg-[var(--brand-hover)] !rounded-lg !font-semibold !shadow-sm !shadow-[color:var(--brand-200)]"
           >
             {isEdit ? "Update Customer" : "Create Customer"}
           </Button>

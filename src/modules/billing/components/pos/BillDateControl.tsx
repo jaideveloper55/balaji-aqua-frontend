@@ -40,7 +40,7 @@ export default function BillDateControl({ value, today, option, error, onOptionC
       <legend className="sr-only">Bill date</legend>
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
         <span className="flex items-center gap-1.5 text-[12px] font-semibold text-gray-700">
-          <HiOutlineCalendar className="h-4 w-4 text-blue-500" aria-hidden="true" /> Bill date
+          <HiOutlineCalendar className="h-4 w-4 text-[color:var(--brand-primary)]" aria-hidden="true" /> Bill date
         </span>
         <span className="text-[12px] font-medium text-gray-700" aria-live="polite">
           {!error && `${option === "today" ? "Today" : option === "yesterday" ? "Yesterday" : "Custom date"} · ${formatBillDate(value)}`}
@@ -57,7 +57,7 @@ export default function BillDateControl({ value, today, option, error, onOptionC
                   onOptionChange(key);
                 }
               }}
-              className={`rounded-md px-3 py-1.5 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 ${option === key ? "bg-blue-50 text-blue-700" : "text-gray-500 hover:bg-gray-50"}`}>
+              className={`rounded-md px-3 py-1.5 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand-primary)] focus-visible:ring-offset-2 ${option === key ? "bg-[var(--brand-soft)] text-[color:var(--brand-hover)]" : "text-gray-500 hover:bg-gray-50"}`}>
               {label}
             </button>
           ))}

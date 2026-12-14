@@ -43,6 +43,9 @@ const ThermalReceipt: React.FC<Props> = ({ invoice }) => {
       {/* ── BILL META ── */}
       <Row label="Bill No:" value={invoice.invoiceNo} />
       <Row label="Customer:" value={invoice.customerName} />
+      {invoice.customerGstNumber && invoice.customerType !== "Walk-in" && (
+        <Row label="Customer GSTIN:" value={invoice.customerGstNumber} />
+      )}
       <Row
         label="Bill date:"
         value={
@@ -91,9 +94,8 @@ const ThermalReceipt: React.FC<Props> = ({ invoice }) => {
         value={`Sub: ${invoice.subtotal.toFixed(2)}`}
       />
 
-      {/* GST line ONLY if GST was applied (your 18% toggle was on) */}
       {invoice.gst > 0 && (
-        <Row label="GST 18%" value={invoice.gst.toFixed(2)} />
+        <Row label={invoice.gstRate == null ? "GST" : `GST ${invoice.gstRate}%`} value={invoice.gst.toFixed(2)} />
       )}
 
       {/* Discount line ONLY if there was one */}
