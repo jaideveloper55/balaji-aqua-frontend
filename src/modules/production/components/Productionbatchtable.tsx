@@ -1,18 +1,23 @@
 import React from "react";
 import { Table, Tooltip, Dropdown } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import type { MenuProps } from "antd";
+import type { MenuProps, TableProps } from "antd";
 import {
   HiOutlineDotsVertical,
-  HiOutlineCheckCircle,
-  HiOutlineXCircle,
+  HiOutlineBeaker,
   HiOutlineFlag,
+  HiOutlinePause,
+  HiOutlinePencil,
+  HiOutlinePlay,
+  HiOutlinePlus,
   HiOutlineTrash,
   HiOutlineSearch,
 } from "react-icons/hi";
 import { TbBuildingFactory2 } from "react-icons/tb";
 import CustomEmpty from "../../../components/common/CustomEmpty";
 import {
+  BatchFilters,
+  BatchSortKey,
   ProductionBatch,
   ProductionStatus,
   ProductionShift,
@@ -29,10 +34,21 @@ interface Props {
   loading?: boolean;
   /** Shorter table for the Overview tab. */
   compact?: boolean;
+  /** Paging and sorting are done by the server. Leave out to show the rows as they are. */
+  paging?: Pick<BatchFilters, "page" | "limit" | "sortBy" | "sortOrder"> & { total: number };
+  onPagingChange?: (
+    next: Pick<BatchFilters, "page" | "limit" | "sortBy" | "sortOrder">,
+  ) => void;
   onComplete?: (batch: ProductionBatch) => void;
-  onQuality?: (batch: ProductionBatch, result: "pass" | "fail") => void;
+  onHalt?: (batch: ProductionBatch) => void;
+  onResume?: (batch: ProductionBatch) => void;
+  onQualityCheck?: (batch: ProductionBatch) => void;
+  onEdit?: (batch: ProductionBatch) => void;
+  /** Leave out to hide Delete (only admins may delete). */
   onDelete?: (batch: ProductionBatch) => void;
+  /** Given only while filters are on, to explain an empty list. */
   onClearFilters?: () => void;
+  onAdd?: () => void;
 }
 
 const Pill: React.FC<{ bg: string; color: string; dot?: string; pulse?: boolean; children: React.ReactNode }> = ({
@@ -56,12 +72,19 @@ const Pill: React.FC<{ bg: string; color: string; dot?: string; pulse?: boolean;
   </span>
 );
 
-const StatusPill: React.FC<{ status: ProductionStatus }> = ({ status }) => {
+const StatusPill: React.FC<{ status: ProductionStatus; reason?: string | null }> = ({
+  status,
+  reason,
+}) => {
   const s = STATUS_COLORS[status];
   return (
-    <Pill bg={s.bg} color={s.color} dot={s.dot} pulse={status === "in_progress"}>
-      {s.label}
-    </Pill>
+    <Tooltip title={status === "halted" ? reason : undefined}>
+      <span>
+        <Pill bg={s.bg} color={s.color} dot={s.dot} pulse={status === "in_progress"}>
+          {s.label}
+        </Pill>
+      </span>
+    </Tooltip>
   );
 };
 
@@ -98,43 +121,91 @@ const ProductionBatchTable: React.FC<Props> = ({
   data,
   loading,
   compact = false,
+  paging,
+  onPagingChange,
   onComplete,
-  onQuality,
+  onHalt,
+  onResume,
+  onQualityCheck,
+  onEdit,
   onDelete,
   onClearFilters,
+  onAdd,
 }) => {
+  // Without server paging there is nothing to sort by, so the arrows are hidden
+  const sorting = (key: BatchSortKey) =>
+    paging
+      ? {
+          sorter: true,
+          sortOrder:
+            paging.sortBy === key
+              ? paging.sortOrder === "asc"
+                ? ("ascend" as const)
+                : ("descend" as const)
+              : null,
+        }
+      : {};
+
+  const handleChange: TableProps<ProductionBatch>["onChange"] = (page, _, sorter, { action }) => {
+    if (!paging) return;
+    const active = Array.isArray(sorter) ? sorter[0] : sorter;
+    const order = active?.order;
+    onPagingChange?.({
+      page: action === "sort" ? 1 : (page.current ?? 1),
+      limit: page.pageSize ?? paging.limit,
+      sortBy: order ? (active.field as BatchSortKey) : undefined,
+      sortOrder: order ? (order === "ascend" ? "asc" : "desc") : undefined,
+    });
+  };
+
   const menuFor = (row: ProductionBatch): MenuProps["items"] => {
     const items: MenuProps["items"] = [];
     if (row.status === "in_progress")
-      items.push({
-        key: "complete",
-        label: "Mark as completed",
-        icon: <HiOutlineFlag />,
-        onClick: () => onComplete?.(row),
-      });
-    if (row.quality === "pending" && row.status === "completed")
       items.push(
         {
-          key: "pass",
-          label: "Quality passed",
-          icon: <HiOutlineCheckCircle className="text-emerald-600" />,
-          onClick: () => onQuality?.(row, "pass"),
+          key: "complete",
+          label: "Mark as completed",
+          icon: <HiOutlineFlag />,
+          onClick: () => onComplete?.(row),
         },
         {
-          key: "fail",
-          label: "Quality failed",
-          icon: <HiOutlineXCircle className="text-red-600" />,
-          onClick: () => onQuality?.(row, "fail"),
+          key: "halt",
+          label: "Halt batch",
+          icon: <HiOutlinePause />,
+          onClick: () => onHalt?.(row),
         },
       );
-    if (items.length) items.push({ type: "divider" });
+    if (row.status === "halted")
+      items.push({
+        key: "resume",
+        label: "Resume batch",
+        icon: <HiOutlinePlay />,
+        onClick: () => onResume?.(row),
+      });
+    if (row.quality === "pending" && row.status === "completed")
+      items.push({
+        key: "quality",
+        label: "Add quality check",
+        icon: <HiOutlineBeaker />,
+        onClick: () => onQualityCheck?.(row),
+      });
     items.push({
-      key: "delete",
-      label: "Delete batch",
-      icon: <HiOutlineTrash />,
-      danger: true,
-      onClick: () => onDelete?.(row),
+      key: "edit",
+      label: "Edit batch",
+      icon: <HiOutlinePencil />,
+      onClick: () => onEdit?.(row),
     });
+    if (onDelete)
+      items.push(
+        { type: "divider" },
+        {
+          key: "delete",
+          label: "Delete batch",
+          icon: <HiOutlineTrash />,
+          danger: true,
+          onClick: () => onDelete(row),
+        },
+      );
     return items;
   };
 
@@ -160,10 +231,11 @@ const ProductionBatchTable: React.FC<Props> = ({
     },
     {
       title: "Date / Shift",
+      dataIndex: "date",
       key: "date",
       width: 140,
       align: "center",
-      sorter: (a, b) => a.date.localeCompare(b.date),
+      ...sorting("date"),
       render: (_, row) => (
         <div className="flex flex-col items-center gap-1">
           <span className="text-[13px] font-medium text-slate-700 whitespace-nowrap">
@@ -238,10 +310,11 @@ const ProductionBatchTable: React.FC<Props> = ({
     },
     {
       title: "Cost / Unit",
-      key: "cost",
+      dataIndex: "costPerUnit",
+      key: "costPerUnit",
       width: 120,
       align: "center",
-      sorter: (a, b) => a.costPerUnit - b.costPerUnit,
+      ...sorting("costPerUnit"),
       render: (_, row) => (
         <div>
           <p className="text-[13px] font-bold text-slate-800 tabular-nums">
@@ -267,7 +340,7 @@ const ProductionBatchTable: React.FC<Props> = ({
       key: "status",
       width: 130,
       align: "center",
-      render: (s: ProductionStatus) => <StatusPill status={s} />,
+      render: (s: ProductionStatus, row) => <StatusPill status={s} reason={row.haltReason} />,
     },
     {
       title: "Operator",
@@ -312,12 +385,16 @@ const ProductionBatchTable: React.FC<Props> = ({
       loading={loading}
       tableLayout="fixed"
       scroll={{ x: 1180 }}
+      onChange={handleChange}
       pagination={
-        compact
+        compact || !paging
           ? false
           : {
-              pageSize: 10,
+              current: paging.page,
+              pageSize: paging.limit,
+              total: paging.total,
               showSizeChanger: true,
+              pageSizeOptions: [10, 20, 50],
               showTotal: (total, range) => (
                 <span className="text-[11px] text-slate-400">
                   Showing {range[0]}–{range[1]} of {total} batches
@@ -326,13 +403,23 @@ const ProductionBatchTable: React.FC<Props> = ({
             }
       }
       locale={{
-        emptyText: (
+        emptyText: onClearFilters ? (
           <CustomEmpty
             icon={<HiOutlineSearch size={24} />}
             title="No batches match"
             description="Try another batch number, product or operator, or clear the filters."
-            actionLabel={onClearFilters ? "Clear filters" : undefined}
+            actionLabel="Clear filters"
             onAction={onClearFilters}
+            size="sm"
+          />
+        ) : (
+          <CustomEmpty
+            icon={<TbBuildingFactory2 size={24} />}
+            title="No batches yet"
+            description="Start your first batch to see its output, cost and quality here."
+            actionLabel="New Batch"
+            actionIcon={<HiOutlinePlus size={16} />}
+            onAction={onAdd}
             size="sm"
           />
         ),

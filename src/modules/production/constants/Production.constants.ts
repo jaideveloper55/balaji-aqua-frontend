@@ -1,6 +1,7 @@
 import {
   ProductionShift,
   ProductionStatus,
+  QualityReadingKey,
   QualityResult,
 } from "../types/Production";
 
@@ -77,6 +78,21 @@ export const QUALITY_RANGES = {
   chlorine: { min: 0, max: 0.5, unit: "ppm" },
 };
 
+/** Readings taken in a quality check. `limit` only catches typing mistakes. */
+export const QUALITY_READINGS: {
+  key: QualityReadingKey;
+  label: string;
+  range: { min: number; max: number; unit: string };
+  example: string;
+  limit: number;
+}[] = [
+  { key: "tds", label: "TDS", range: QUALITY_RANGES.tds, example: "85", limit: 5000 },
+  { key: "ph", label: "pH", range: QUALITY_RANGES.ph, example: "7.2", limit: 14 },
+  { key: "temperature", label: "Temperature", range: QUALITY_RANGES.temperature, example: "24", limit: 100 },
+  { key: "hardness", label: "Hardness", range: QUALITY_RANGES.hardness, example: "65", limit: 5000 },
+  { key: "chlorine", label: "Free chlorine", range: QUALITY_RANGES.chlorine, example: "0.2", limit: 20 },
+];
+
 export const STATUS_OPTIONS = (
   Object.keys(STATUS_COLORS) as ProductionStatus[]
 ).map((value) => ({ value, label: STATUS_COLORS[value].label }));
@@ -92,5 +108,3 @@ export const PRODUCT_LITRES: Record<string, number> = {
   "500ml Bottle": 0.5,
   "250ml Cup": 0.25,
 };
-
-export const PRODUCTION_ORG_ID = "royal-beverage";

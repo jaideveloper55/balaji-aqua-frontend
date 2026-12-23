@@ -1,214 +1,162 @@
-import { useMemo } from "react";
+import { useEffect, useState } from "react";
 import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { errorNotification, successNotification } from "../../../components/common/Notification";
+import { apiErrorMessage } from "../../delivery/api/Delivery.api";
+import {
+  PRODUCTION_KEYS,
+  completeBatchApi,
+  createBatchApi,
+  createQualityCheckApi,
+  deleteBatchApi,
+  deleteQualityCheckApi,
+  getBatchesApi,
+  getOverviewApi,
+  getQualityChecksApi,
+  haltBatchApi,
+  refreshProduction,
+  resumeBatchApi,
+  updateBatchApi,
+  updateQualityCheckApi,
+} from "../api/Production.api";
+import type {
+  BatchFilters,
+  BatchInput,
   ProductionBatch,
-  ProductionStats,
-  CostBreakdown,
   QualityCheck,
-  ProductionTrendPoint,
+  QualityCheckInput,
 } from "../types/Production";
 
-// Mock data — replace with API calls
-export const useProduction = () => {
-  const stats: ProductionStats = useMemo(
-    () => ({
-      totalProductionToday: 12450,
-      totalUnitsToday: 624,
-      avgCostPerLitre: 2.18,
-      efficiencyPct: 92,
-      wastagePct: 3.2,
-      pendingQualityChecks: 2,
-      activeBatches: 3,
-      monthlyProduction: 285600,
-    }),
-    []
-  );
+const STALE_MS = 1000 * 30;
 
-  const costBreakdown: CostBreakdown = useMemo(
-    () => ({
-      rawWater: 18500,
-      electricity: 32400,
-      labor: 24000,
-      packaging: 19800,
-      chemicals: 8200,
-      maintenance: 6500,
-      others: 3200,
-    }),
-    []
-  );
+/** Waits until typing stops, so search doesn't call the API on every key. */
+const useDebounced = (value: string, ms = 300) => {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return debounced;
+};
 
-  const batches: ProductionBatch[] = useMemo(
-    () => [
-      {
-        id: "1",
-        batchNo: "BATCH-2026-0142",
-        date: "2026-05-10",
-        shift: "morning",
-        product: "20L Jar",
-        productCategory: "jar",
-        targetUnits: 500,
-        producedUnits: 487,
-        wastageUnits: 13,
-        inputLitres: 10000,
-        outputLitres: 9740,
-        totalCost: 21450,
-        costPerUnit: 44.05,
-        status: "completed",
-        quality: "pass",
-        operator: "Ramesh Kumar",
-        startTime: "06:00",
-        endTime: "13:30",
-      },
-      {
-        id: "2",
-        batchNo: "BATCH-2026-0141",
-        date: "2026-05-10",
-        shift: "morning",
-        product: "1L Bottle",
-        productCategory: "bottle",
-        targetUnits: 2000,
-        producedUnits: 1850,
-        wastageUnits: 50,
-        inputLitres: 2000,
-        outputLitres: 1900,
-        totalCost: 8400,
-        costPerUnit: 4.54,
-        status: "completed",
-        quality: "pending",
-        operator: "Sundar Raj",
-        startTime: "06:30",
-        endTime: "12:00",
-      },
-      {
-        id: "3",
-        batchNo: "BATCH-2026-0140",
-        date: "2026-05-10",
-        shift: "evening",
-        product: "20L Jar",
-        productCategory: "jar",
-        targetUnits: 600,
-        producedUnits: 320,
-        wastageUnits: 8,
-        inputLitres: 12000,
-        outputLitres: 6400,
-        totalCost: 14200,
-        costPerUnit: 44.38,
-        status: "in_progress",
-        quality: "pending",
-        operator: "Priya Devi",
-        startTime: "14:00",
-      },
-      {
-        id: "4",
-        batchNo: "BATCH-2026-0139",
-        date: "2026-05-09",
-        shift: "night",
-        product: "500ml Bottle",
-        productCategory: "bottle",
-        targetUnits: 3000,
-        producedUnits: 2980,
-        wastageUnits: 20,
-        inputLitres: 1500,
-        outputLitres: 1490,
-        totalCost: 9200,
-        costPerUnit: 3.09,
-        status: "completed",
-        quality: "pass",
-        operator: "Karthik V",
-        startTime: "22:00",
-        endTime: "05:30",
-      },
-      {
-        id: "5",
-        batchNo: "BATCH-2026-0138",
-        date: "2026-05-09",
-        shift: "evening",
-        product: "20L Jar",
-        productCategory: "jar",
-        targetUnits: 500,
-        producedUnits: 0,
-        wastageUnits: 0,
-        inputLitres: 0,
-        outputLitres: 0,
-        totalCost: 0,
-        costPerUnit: 0,
-        status: "halted",
-        quality: "fail",
-        operator: "Mohan Das",
-        startTime: "14:00",
-        endTime: "14:45",
-        remarks: "RO membrane failure",
-      },
-    ],
-    []
-  );
+// ─── Reading ─────────────────────────────────────────────────────────────────
 
-  const qualityChecks: QualityCheck[] = useMemo(
-    () => [
-      {
-        id: "q1",
-        batchNo: "BATCH-2026-0142",
-        date: "2026-05-10",
-        tds: 85,
-        ph: 7.2,
-        temperature: 24,
-        hardness: 65,
-        chlorine: 0.2,
-        result: "pass",
-        inspector: "Dr. Anand",
-      },
-      {
-        id: "q2",
-        batchNo: "BATCH-2026-0139",
-        date: "2026-05-09",
-        tds: 95,
-        ph: 7.4,
-        temperature: 25,
-        hardness: 72,
-        chlorine: 0.3,
-        result: "pass",
-        inspector: "Dr. Anand",
-      },
-      {
-        id: "q3",
-        batchNo: "BATCH-2026-0138",
-        date: "2026-05-09",
-        tds: 180,
-        ph: 6.2,
-        temperature: 29,
-        hardness: 110,
-        chlorine: 0.6,
-        result: "fail",
-        inspector: "Suresh M",
-        remarks: "TDS above acceptable range",
-      },
-      {
-        id: "q4",
-        batchNo: "BATCH-2026-0137",
-        date: "2026-05-08",
-        tds: 78,
-        ph: 7.1,
-        temperature: 23,
-        hardness: 58,
-        chlorine: 0.15,
-        result: "pass",
-        inspector: "Dr. Anand",
-      },
-    ],
-    []
-  );
+/** Stat cards, cost split and trend. */
+export const useProductionOverview = () =>
+  useQuery({
+    queryKey: PRODUCTION_KEYS.overview,
+    queryFn: getOverviewApi,
+    staleTime: STALE_MS,
+  });
 
-  const trends: ProductionTrendPoint[] = useMemo(
-    () => [
-      { date: "2026-05-04", production: 11200, cost: 24500, efficiency: 88 },
-      { date: "2026-05-05", production: 11800, cost: 25100, efficiency: 90 },
-      { date: "2026-05-06", production: 12100, cost: 25800, efficiency: 91 },
-      { date: "2026-05-07", production: 11600, cost: 24900, efficiency: 89 },
-      { date: "2026-05-08", production: 12300, cost: 26100, efficiency: 92 },
-      { date: "2026-05-09", production: 12000, cost: 25600, efficiency: 91 },
-      { date: "2026-05-10", production: 12450, cost: 26500, efficiency: 92 },
-    ],
-    []
-  );
+export const useBatches = (filters: BatchFilters, enabled: boolean) => {
+  const query = { ...filters, search: useDebounced(filters.search) };
+  return useQuery({
+    queryKey: [...PRODUCTION_KEYS.batches, query],
+    queryFn: () => getBatchesApi(query),
+    placeholderData: keepPreviousData, // keep the old rows while the next page loads
+    staleTime: STALE_MS,
+    enabled,
+  });
+};
 
-  return { stats, costBreakdown, batches, qualityChecks, trends };
+export const useQualityChecks = (page: number, limit: number, enabled: boolean) =>
+  useQuery({
+    queryKey: [...PRODUCTION_KEYS.checks, { page, limit }],
+    queryFn: () => getQualityChecksApi({ page, limit }),
+    placeholderData: keepPreviousData,
+    staleTime: STALE_MS,
+    enabled,
+  });
+
+/** What a batch's quality falls back to if this check is deleted. Undefined while loading. */
+export const useQualityWithout = (check: QualityCheck | null) =>
+  useQuery({
+    queryKey: [...PRODUCTION_KEYS.checks, "without", check?.id],
+    // Newest first, so the latest other check is always within the first two
+    queryFn: async () => {
+      const { data } = await getQualityChecksApi({ batchNo: check!.batchNo, limit: 2 });
+      return data.find((q) => q.id !== check!.id)?.result ?? "pending";
+    },
+    enabled: !!check,
+  }).data;
+
+// ─── Changing ────────────────────────────────────────────────────────────────
+
+/** Every write: refreshes the page's data, and says what happened. */
+export const useProductionActions = () => {
+  const qc = useQueryClient();
+
+  const onError = (title: string) => (err: unknown) =>
+    errorNotification(title, apiErrorMessage(err, "Please try again"));
+  const done = (title: string, text: string) => {
+    successNotification(title, text);
+    refreshProduction(qc);
+  };
+
+  const saveBatch = useMutation({
+    mutationFn: ({ id, input }: { id?: string; input: BatchInput }) =>
+      id ? updateBatchApi(id, input) : createBatchApi(input),
+    onSuccess: (b, { id }) =>
+      id
+        ? done("Batch updated", `${b.batchNo} has been saved`)
+        : done("Batch started", `${b.batchNo} · ${b.targetUnits} × ${b.product}`),
+    onError: onError("Could not save the batch"),
+  });
+
+  const completeBatch = useMutation({
+    mutationFn: (b: ProductionBatch) => completeBatchApi(b.id),
+    onSuccess: (b) => done("Batch completed", `${b.batchNo} is ready for its quality check`),
+    onError: onError("Could not complete the batch"),
+  });
+
+  const haltBatch = useMutation({
+    mutationFn: ({ batch, reason }: { batch: ProductionBatch; reason: string }) =>
+      haltBatchApi(batch.id, reason),
+    onSuccess: (b) => done("Batch halted", `${b.batchNo} · ${b.haltReason}`),
+    onError: onError("Could not halt the batch"),
+  });
+
+  const resumeBatch = useMutation({
+    mutationFn: (b: ProductionBatch) => resumeBatchApi(b.id),
+    onSuccess: (b) => done("Batch resumed", `${b.batchNo} is running again`),
+    onError: onError("Could not resume the batch"),
+  });
+
+  const deleteBatch = useMutation({
+    mutationFn: (b: ProductionBatch) => deleteBatchApi(b.id),
+    onSuccess: (_, b) => done("Batch deleted", `${b.batchNo} has been removed`),
+    onError: onError("Could not delete the batch"),
+  });
+
+  const saveCheck = useMutation({
+    mutationFn: ({ id, input }: { id?: string; input: QualityCheckInput }) =>
+      id ? updateQualityCheckApi(id, input) : createQualityCheckApi(input),
+    onSuccess: (q, { id }) =>
+      done(
+        id ? "Quality check updated" : "Quality check saved",
+        `${q.batchNo} ${q.result === "pass" ? "passed" : "failed"}`,
+      ),
+    onError: onError("Could not save the quality check"),
+  });
+
+  const deleteCheck = useMutation({
+    mutationFn: (q: QualityCheck) => deleteQualityCheckApi(q.id),
+    onSuccess: (_, q) => done("Quality check deleted", `${q.batchNo} check has been removed`),
+    onError: onError("Could not delete the quality check"),
+  });
+
+  return {
+    saveBatch,
+    completeBatch,
+    haltBatch,
+    resumeBatch,
+    deleteBatch,
+    saveCheck,
+    deleteCheck,
+  };
 };

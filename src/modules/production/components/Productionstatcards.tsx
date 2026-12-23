@@ -9,9 +9,8 @@ import CustomStatCard from "../../../components/common/CustomStatCard";
 import { ProductionStats } from "../types/Production";
 
 interface Props {
-  stats: ProductionStats;
-  running: number;
-  qcPending: number;
+  /** Undefined until loaded: the cards show a dash, not a wrong zero. */
+  stats?: ProductionStats;
   monthlyCost: number;
 }
 
@@ -21,56 +20,58 @@ const lakh = (n: number) =>
 
 const ProductionStatCards: React.FC<Props> = ({
   stats,
-  running,
-  qcPending,
   monthlyCost,
 }) => {
-  const efficient = stats.efficiencyPct >= 85;
-  const highWaste = stats.wastagePct > 5;
+  // No finished run this month: 0% means "nothing to measure", not "bad"
+  const measured = !!stats && stats.efficiencyPct > 0;
+  const efficient = !measured || stats.efficiencyPct >= 85;
+  const highWaste = measured && stats.wastagePct > 5;
+  const show = (text: (s: ProductionStats) => string | number) => (stats ? text(stats) : "–");
 
   const cards = [
     {
       key: "today",
       icon: <HiOutlineBeaker size={22} />,
       label: "Today's Output",
-      value: `${inr(stats.totalProductionToday)} L`,
+      value: show((s) => `${inr(s.totalProductionToday)} L`),
       color: "var(--brand-primary)",
       bg: "var(--brand-soft)",
-      hint: `${inr(stats.totalUnitsToday)} units packed`,
+      hint: show((s) => `${inr(s.totalUnitsToday)} units packed`),
       tooltip: "Litres filled across every batch today",
     },
     {
       key: "running",
       icon: <HiOutlineCog size={22} />,
       label: "Running Batches",
-      value: running,
+      value: show((s) => s.activeBatches),
       color: "#0284c7",
       bg: "#f0f9ff",
-      hint:
-        qcPending > 0
-          ? `${qcPending} waiting for quality check`
+      hint: show((s) =>
+        s.pendingQualityChecks > 0
+          ? `${s.pendingQualityChecks} waiting for quality check`
           : "All batches checked",
+      ),
       tooltip: "Batches on the line right now",
     },
     {
       key: "efficiency",
       icon: <HiOutlineChartBar size={22} />,
       label: "Efficiency",
-      value: `${stats.efficiencyPct}%`,
+      value: show((s) => `${s.efficiencyPct}%`),
       color: efficient ? "#059669" : "#dc2626",
       bg: efficient ? "#ecfdf5" : "#fef2f2",
-      hint: `${stats.wastagePct}% wastage${highWaste ? " — above 5% limit" : ""}`,
-      tooltip: "Litres out ÷ litres in. 85% or more is healthy.",
+      hint: show((s) => `${s.wastagePct}% wastage${highWaste ? " — above 5% limit" : ""}`),
+      tooltip: "Litres out ÷ litres in for this month's finished runs. 85% or more is healthy.",
       alert: !efficient || highWaste,
     },
     {
       key: "cost",
       icon: <HiOutlineCurrencyRupee size={22} />,
       label: "Avg Cost / Litre",
-      value: `₹${stats.avgCostPerLitre.toFixed(2)}`,
+      value: show((s) => `₹${s.avgCostPerLitre.toFixed(2)}`),
       color: "#d97706",
       bg: "#fffbeb",
-      hint: `${lakh(monthlyCost)} spent this month`,
+      hint: show(() => `${lakh(monthlyCost)} spent this month`),
       tooltip: "Water, power, labour, packaging and more, per litre",
     },
   ];

@@ -1,13 +1,26 @@
 import React from "react";
-import { Table, Tooltip } from "antd";
+import { Dropdown, Table, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { HiOutlineBeaker } from "react-icons/hi";
+import {
+  HiOutlineBeaker,
+  HiOutlineDotsVertical,
+  HiOutlinePencil,
+  HiOutlinePlus,
+  HiOutlineTrash,
+} from "react-icons/hi";
+import CustomEmpty from "../../../../components/common/CustomEmpty";
 import { QUALITY_COLORS, QUALITY_RANGES } from "../../constants/Production.constants";
 import { QualityCheck, QualityResult } from "../../types/Production";
 
 interface Props {
   data: QualityCheck[];
   loading?: boolean;
+  paging: { page: number; limit: number; total: number };
+  onPageChange: (page: number) => void;
+  onAdd?: () => void;
+  onEdit: (check: QualityCheck) => void;
+  /** Leave out to hide Delete (only admins may delete). */
+  onDelete?: (check: QualityCheck) => void;
 }
 
 const StatusBadge: React.FC<{ q: QualityResult }> = ({ q }) => {
@@ -39,7 +52,7 @@ const RangeCell: React.FC<{
     <Tooltip
       title={`${label}: ${value}${range.unit} (Range: ${range.min}-${range.max}${range.unit})`}
     >
-      <div className="w-24 mx-auto">
+      <div className="w-[68px] mx-auto">
         <div className="flex items-baseline justify-center mb-1">
           <span
             className={`text-sm font-bold tabular-nums ${
@@ -67,7 +80,15 @@ const RangeCell: React.FC<{
   );
 };
 
-const QualityCheckPanel: React.FC<Props> = ({ data, loading }) => {
+const QualityCheckPanel: React.FC<Props> = ({
+  data,
+  loading,
+  paging,
+  onPageChange,
+  onAdd,
+  onEdit,
+  onDelete,
+}) => {
   const columns: ColumnsType<QualityCheck> = [
     {
       title: "Batch / Date",
@@ -97,7 +118,7 @@ const QualityCheckPanel: React.FC<Props> = ({ data, loading }) => {
       title: "TDS",
       dataIndex: "tds",
       key: "tds",
-      width: 130,
+      width: 100,
       align: "center",
       render: (v: number) => (
         <RangeCell value={v} range={QUALITY_RANGES.tds} label="TDS" />
@@ -107,7 +128,7 @@ const QualityCheckPanel: React.FC<Props> = ({ data, loading }) => {
       title: "pH",
       dataIndex: "ph",
       key: "ph",
-      width: 130,
+      width: 100,
       align: "center",
       render: (v: number) => (
         <RangeCell value={v} range={QUALITY_RANGES.ph} label="pH" />
@@ -117,7 +138,7 @@ const QualityCheckPanel: React.FC<Props> = ({ data, loading }) => {
       title: "Temp",
       dataIndex: "temperature",
       key: "temperature",
-      width: 130,
+      width: 100,
       align: "center",
       render: (v: number) => (
         <RangeCell
@@ -131,17 +152,27 @@ const QualityCheckPanel: React.FC<Props> = ({ data, loading }) => {
       title: "Hardness",
       dataIndex: "hardness",
       key: "hardness",
-      width: 130,
+      width: 100,
       align: "center",
       render: (v: number) => (
         <RangeCell value={v} range={QUALITY_RANGES.hardness} label="Hardness" />
       ),
     },
     {
+      title: "Chlorine",
+      dataIndex: "chlorine",
+      key: "chlorine",
+      width: 100,
+      align: "center",
+      render: (v: number) => (
+        <RangeCell value={v} range={QUALITY_RANGES.chlorine} label="Free chlorine" />
+      ),
+    },
+    {
       title: "Result",
       dataIndex: "result",
       key: "result",
-      width: 110,
+      width: 90,
       align: "center",
       render: (q: QualityResult) => <StatusBadge q={q} />,
     },
@@ -149,10 +180,60 @@ const QualityCheckPanel: React.FC<Props> = ({ data, loading }) => {
       title: "Inspector",
       dataIndex: "inspector",
       key: "inspector",
-      width: 140,
+      width: 130,
       align: "center",
-      render: (name: string) => (
-        <span className="text-sm text-slate-700">{name}</span>
+      render: (name: string, row) => (
+        <>
+          <p className="text-sm text-slate-700 truncate">{name}</p>
+          {row.remarks && (
+            <Tooltip title={row.remarks}>
+              <p className="text-[11px] text-slate-500 truncate">{row.remarks}</p>
+            </Tooltip>
+          )}
+        </>
+      ),
+    },
+    {
+      title: "",
+      key: "actions",
+      width: 48,
+      align: "center",
+      fixed: "right",
+      render: (_, row) => (
+        <Dropdown
+          trigger={["click"]}
+          placement="bottomRight"
+          menu={{
+            items: [
+              {
+                key: "edit",
+                label: "Edit check",
+                icon: <HiOutlinePencil />,
+                onClick: () => onEdit(row),
+              },
+              ...(onDelete
+                ? [
+                    { type: "divider" as const },
+                    {
+                      key: "delete",
+                      label: "Delete check",
+                      icon: <HiOutlineTrash />,
+                      danger: true,
+                      onClick: () => onDelete(row),
+                    },
+                  ]
+                : []),
+            ],
+          }}
+        >
+          <button
+            type="button"
+            aria-label={`Actions for the ${row.batchNo} check`}
+            className="-mx-2 p-1.5 rounded-lg hover:bg-slate-100 transition-colors"
+          >
+            <HiOutlineDotsVertical className="text-slate-500" size={18} />
+          </button>
+        </Dropdown>
       ),
     },
   ];
@@ -164,8 +245,28 @@ const QualityCheckPanel: React.FC<Props> = ({ data, loading }) => {
       rowKey="id"
       loading={loading}
       tableLayout="fixed"
-      scroll={{ x: 960 }}
-      pagination={{ pageSize: 8, hideOnSinglePage: true }}
+      scroll={{ x: 968 }}
+      pagination={{
+        current: paging.page,
+        pageSize: paging.limit,
+        total: paging.total,
+        showSizeChanger: false,
+        hideOnSinglePage: true,
+        onChange: onPageChange,
+      }}
+      locale={{
+        emptyText: (
+          <CustomEmpty
+            icon={<HiOutlineBeaker size={24} />}
+            title="No quality checks yet"
+            description="Add the first test readings for a finished batch."
+            actionLabel={onAdd ? "Add quality check" : undefined}
+            actionIcon={<HiOutlinePlus size={16} />}
+            onAction={onAdd}
+            size="sm"
+          />
+        ),
+      }}
     />
   );
 };

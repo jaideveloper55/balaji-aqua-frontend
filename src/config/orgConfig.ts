@@ -14,6 +14,7 @@ import {
   BsCup,
   BsCalendarEvent,
   BsShieldLock,
+  BsGraphUp,
 
 } from "react-icons/bs";
 import type { IconType } from "react-icons";
@@ -133,6 +134,14 @@ const waterPlantConfig: OrgConfig = {
       href: "/admin/products",
       group: "Operations",
       menuKey: "PRODUCT_MANAGEMENT",
+    },
+    {
+      id: "production",
+      icon: BsGraphUp,
+      label: "Production Batches",
+      href: "/admin/production",
+      group: "Operations",
+      roles: ["SUPER_ADMIN", "ADMIN", "STAFF"], // same as the API
     },
     {
       id: "billing-pos",
@@ -352,13 +361,14 @@ const beverageConfig: OrgConfig = {
       menuKey: "PRODUCT_MANAGEMENT",
     },
 
-    // {
-    //   id: "production",
-    //   icon: BsGraphUp,
-    //   label: "Production Batches",
-    //   href: "/admin/production",
-    //   group: "Operations",
-    // },
+    {
+      id: "production",
+      icon: BsGraphUp,
+      label: "Production Batches",
+      href: "/admin/production",
+      group: "Operations",
+      roles: ["SUPER_ADMIN", "ADMIN", "STAFF"], // same as the API
+    },
     {
       id: "billing-pos",
       icon: BsReceipt,
