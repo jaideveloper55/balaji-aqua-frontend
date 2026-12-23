@@ -44,9 +44,16 @@ const Productpicker = ({
   onStep,
 }: Props) => {
   const q = search.trim().toLowerCase();
-  const shown = q
+  const matching = q
     ? products.filter((p) => p.name.toLowerCase().includes(q))
     : products;
+  // What can be booked first; out-of-stock products sink to the bottom, greyed out
+  const bookable = (p: PickerProduct) =>
+    p.unavailable || p.stock > 0 || toQty(qty?.[qtyKey(p.id)]) > 0;
+  const shown = [
+    ...matching.filter(bookable),
+    ...matching.filter((p) => !bookable(p)),
+  ];
 
   return (
     <div className="space-y-3">
@@ -73,13 +80,19 @@ const Productpicker = ({
         ) : (
           shown.map((p) => {
             const n = toQty(qty?.[qtyKey(p.id)]);
-            const short = !p.unavailable && n > p.stock; // more than we have – warn, don't block
+            // Booking holds stock, so more than is available can't be saved
+            const short = !p.unavailable && n > p.stock;
+            const outOfStock = !p.unavailable && p.stock <= 0 && n === 0;
             return (
               <div
                 key={p.id}
+                aria-disabled={outOfStock || undefined}
+                title={outOfStock ? `${p.name} is out of stock` : undefined}
                 className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 transition-colors ${
-                  p.unavailable
+                  p.unavailable || short
                     ? "border-red-200 bg-red-50/50"
+                    : outOfStock
+                    ? "border-slate-200 bg-slate-50 opacity-60"
                     : n > 0
                     ? "border-blue-300 bg-blue-50/60"
                     : "border-slate-200 bg-white hover:border-slate-300"
@@ -118,18 +131,18 @@ const Productpicker = ({
                       )}
                       <span
                         className={
-                          p.stock <= 0
-                            ? "font-medium text-red-500"
-                            : short
-                            ? "font-semibold text-amber-600"
+                          p.stock <= 0 || short
+                            ? "font-semibold text-red-600"
+                            : p.stock <= 5
+                            ? "font-medium text-amber-600"
                             : "text-slate-400"
                         }
                       >
                         {p.stock <= 0
                           ? "Out of stock"
                           : short
-                          ? `Only ${p.stock} in stock`
-                          : `${p.stock} in stock`}
+                          ? `Only ${p.stock} available`
+                          : `${p.stock} available`}
                       </span>
                     </div>
                   )}
@@ -152,11 +165,12 @@ const Productpicker = ({
                     className="w-16 [&_input]:text-center [&_input]:font-semibold"
                     placeholder="0"
                     numbersOnly
+                    disabled={outOfStock}
                   />
                   <button
                     type="button"
                     aria-label={`One more ${p.name}`}
-                    disabled={p.unavailable}
+                    disabled={p.unavailable || n >= p.stock}
                     onClick={() => onStep(p.id, n + 1)}
                     className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
                   >

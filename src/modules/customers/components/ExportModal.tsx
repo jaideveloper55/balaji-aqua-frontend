@@ -66,14 +66,14 @@ const ExportModal: React.FC<ExportModalProps> = ({
     return d;
   }, [data, dateRange, exportType]);
 
-  const handleExport = useCallback(() => {
+  const handleExport = useCallback(async () => {
     if (filteredEntries.length === 0) return;
     setExporting(true);
     try {
       const from = dateRange?.[0]?.format("YYYY-MM-DD") ?? "";
       const to = dateRange?.[1]?.format("YYYY-MM-DD") ?? "";
       if (exportFormat === "pdf") {
-        generateLedgerPDF(
+        await generateLedgerPDF(
           filteredEntries,
           from,
           to,

@@ -9,6 +9,10 @@ interface StatCardProps {
   bg: string;
   tooltip?: string;
   alert?: boolean;
+  /** A small extra line under the label, e.g. "+2 on other days". */
+  hint?: React.ReactNode;
+  /** The card is wrapped in a button: show the hand cursor. */
+  interactive?: boolean;
 }
 
 const CustomStatCard: React.FC<StatCardProps> = ({
@@ -19,10 +23,14 @@ const CustomStatCard: React.FC<StatCardProps> = ({
   bg,
   tooltip,
   alert = false,
+  hint,
+  interactive = false,
 }) => {
   const card = (
     <div
-      className={`group relative bg-white rounded-2xl border overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 cursor-default ${
+      className={`group relative bg-white rounded-2xl border overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 ${
+        interactive ? "cursor-pointer" : "cursor-default"
+      } ${
         alert
           ? "border-red-200/60 hover:shadow-red-100/50"
           : "border-slate-200 hover:shadow-slate-200/50"
@@ -46,6 +54,9 @@ const CustomStatCard: React.FC<StatCardProps> = ({
           <p className="text-[11px] font-semibold text-slate-400 mt-1.5 uppercase tracking-wider">
             {label}
           </p>
+          {hint && (
+            <p className="text-xs font-medium text-slate-500 mt-1">{hint}</p>
+          )}
         </div>
       </div>
     </div>

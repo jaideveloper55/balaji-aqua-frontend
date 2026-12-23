@@ -83,8 +83,8 @@ const Outstandingcustomerspanel: React.FC<Props> = ({
           </div>
         </div>
         <button
-          onClick={() => navigate("/admin/billing-pos")}
-          className="text-[12px] font-medium text-blue-600 hover:underline flex items-center gap-0.5"
+          onClick={() => navigate("/admin/billing-pos?tab=outstanding")}
+          className="text-[12px] font-semibold text-[color:var(--brand-primary)] hover:underline flex items-center gap-0.5"
         >
           View all <HiChevronRight size={13} />
         </button>

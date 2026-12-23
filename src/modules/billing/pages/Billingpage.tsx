@@ -1,6 +1,7 @@
 import { useOrgConfig } from "../../../config/OrgThemeContext";
 import { useState, useRef, useMemo, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { HiOutlineExclamation } from "react-icons/hi";
 import {
   HiBanknotes,
@@ -37,6 +38,7 @@ import dayjs from "dayjs";
 import {
   errorNotification,
   successNotification,
+  warningNotification,
 } from "../../../components/common/Notification";
 import CustomPageHeader from "../../../components/common/CustomPageHeader";
 import {
@@ -75,6 +77,19 @@ import {
 import DeleteInvoiceModal from "../components/modals/Deleteinvoicemodal";
 import PaymentActionModal, { PaymentActionTarget } from "../components/modals/PaymentActionModal";
 import { getPaymentSummary, paymentApiMessage } from "../utils/paymentActions";
+import HeldBillsModal from "../components/modals/HeldBillsModal";
+import {
+  MAX_HELD_BILLS,
+  heldBillOwnerKey,
+  useHeldBillsStore,
+  type HeldBill,
+} from "../store/heldBills.store";
+import {
+  apiErrorMessage,
+  restoreHeldBill,
+  toHeldItems,
+  type ServerCartCustomer,
+} from "../utils/heldBills";
 
 type ExportType = "invoices" | "payments" | "outstanding" | "summary";
 
@@ -137,6 +152,31 @@ const TYPE_MAP: Record<string, string> = {
   INDUSTRIAL: "Industrial",
 };
 
+const heldTime = (iso: string) =>
+  new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(iso));
+
+const itemsLabel = (n: number) => `${n} item${n === 1 ? "" : "s"}`;
+
+/** The cart's `customer` (id, name, phone, outstandingBalance) as a POS customer. */
+const customerFromCart = (c: ServerCartCustomer): Customer => ({
+  id: c.id,
+  customerId: c.customerCode ?? c.id,
+  name: c.name,
+  phone: c.phone ?? "",
+  email: "",
+  type: "Residential",
+  status: "Active",
+  outstanding: Number(c.outstandingBalance) || 0,
+  address: "",
+  pricing: [],
+  depositJars: 0,
+  depositCans: 0,
+});
+
 const BillingPage = () => {
   const { gstRate, fixedProductGst, id: orgId } = useOrgConfig();
   const queryClient = useQueryClient();
@@ -145,7 +185,13 @@ const BillingPage = () => {
   const [checkoutError, setCheckoutError] = useState("");
 
   const [, setCustomers] = useState<Customer[]>([]);
-  const [activeTab, setActiveTab] = useState<TabKey>("pos");
+  // `?tab=outstanding` (e.g. from a dashboard alert) opens that tab first.
+  const [searchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState<TabKey>(() => {
+    const tab = searchParams.get("tab");
+    const tabs: TabKey[] = ["pos", "invoices", "payments", "outstanding", "collection"];
+    return tabs.includes(tab as TabKey) ? (tab as TabKey) : "pos";
+  });
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(
     null,
   );
@@ -207,7 +253,20 @@ const BillingPage = () => {
   const [prevOutstanding, setPrevOutstanding] = useState(0);
 
   const productSearchRef = useRef<HTMLInputElement>(null);
-  const { user } = useAuthStore();
+  const { user, activeCompanyId } = useAuthStore();
+
+  // ─── Held bills (parked carts, kept in this browser) ──────────────────────
+  const [showHeldBills, setShowHeldBills] = useState(false);
+  const [isHolding, setIsHolding] = useState(false);
+  const [resumingId, setResumingId] = useState<string | null>(null);
+  const allHeldBills = useHeldBillsStore((s) => s.bills);
+  const holdBill = useHeldBillsStore((s) => s.hold);
+  const removeHeldBill = useHeldBillsStore((s) => s.remove);
+  const heldOwnerKey = heldBillOwnerKey(user?.id, activeCompanyId);
+  const heldBills = useMemo(
+    () => allHeldBills.filter((b) => b.ownerKey === heldOwnerKey),
+    [allHeldBills, heldOwnerKey],
+  );
 
   // Fetch Cart
   const { data: cartData } = useQuery({
@@ -1069,6 +1128,9 @@ const BillingPage = () => {
       } else if (e.key === "F4" && cart.length > 0) {
         e.preventDefault();
         handleProcessPayment();
+      } else if (e.key === "F8" && cart.length > 0) {
+        e.preventDefault();
+        void handleHoldBill();
       } else if (e.key === "Escape") {
         setShowCustomerPicker(false);
         setShowQuickAdd(false);
@@ -1085,7 +1147,15 @@ const BillingPage = () => {
     billDate.value,
     selectedCustomer,
     grandTotal,
-    serverCart?.walkInName,
+    serverCart,
+    customerMode,
+    walkInName,
+    walkInPhone,
+    notes,
+    heldBills.length,
+    isHolding,
+    resumingId,
+    isProcessing,
   ]);
 
   const tabs: TabDef[] = [
@@ -1138,6 +1208,15 @@ const BillingPage = () => {
       prev.find((c) => c.id === customer.id) ? prev : [customer, ...prev],
     );
     successNotification("Customer Selected", customer.name);
+    const waiting = heldBills.find((b) => b.settings.customerId === customer.id);
+    if (waiting) {
+      warningNotification(
+        "Held Bill Waiting",
+        `${customer.name} has a bill held at ${heldTime(waiting.heldAt)} (${itemsLabel(
+          waiting.itemCount,
+        )} · ${formatCurrency(waiting.totalAmount)}). Open Held bills to resume it.`,
+      );
+    }
   };
 
   const handleClearCustomer = () => {
@@ -1180,6 +1259,192 @@ const BillingPage = () => {
       walkInPhone: walkInPhone.trim() || undefined,
     });
     successNotification("Walk-in Set", walkInName.trim());
+  };
+
+  /** Everything needed to rebuild the current bill later, or null if the cart is empty. */
+  const buildHeldBill = (): HeldBill | null => {
+    if (!serverCart || cart.length === 0) return null;
+    const customer =
+      selectedCustomer ??
+      (serverCart.customer ? customerFromCart(serverCart.customer) : null);
+    return {
+      id:
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : `held-${Date.now()}`,
+      ownerKey: heldOwnerKey,
+      heldAt: new Date().toISOString(),
+      customer,
+      customerMode,
+      walkInName,
+      walkInPhone,
+      notes,
+      billDateOption: billDate.option,
+      billDate: billDate.value,
+      settings: {
+        customerId:
+          serverCart.invoiceType === "WALK_IN"
+            ? null
+            : (serverCart.customerId ?? null),
+        invoiceType: serverCart.invoiceType === "WALK_IN" ? "WALK_IN" : "SALE",
+        walkInName: serverCart.walkInName ?? undefined,
+        walkInPhone: serverCart.walkInPhone ?? undefined,
+        gstEnabled: Boolean(serverCart.gstEnabled),
+        gstRate:
+          serverCart.gstRate !== undefined && serverCart.gstRate !== null
+            ? Number(serverCart.gstRate)
+            : undefined,
+        discount: Number(serverCart.discount) || 0,
+      },
+      items: toHeldItems(serverCart.items ?? []),
+      itemCount:
+        Number(serverCart.itemCount) ||
+        cart.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0),
+      totalAmount: Number(serverCart.totalAmount) || 0,
+    };
+  };
+
+  const heldBillName = (bill: HeldBill) =>
+    bill.customer?.name || bill.walkInName || "No customer";
+
+  /** Empty the POS for the next customer (the server cart is cleared separately). */
+  const resetPosForNextCustomer = () => {
+    setShowPaymentModal(false);
+    setSelectedCustomer(null);
+    setCustomerMode("existing");
+    setWalkInName("");
+    setWalkInPhone("");
+    setNotes("");
+    setAmountReceived(0);
+    setPaymentMode("cash");
+    setLastDueDate(null);
+    setCheckoutError("");
+    setCart([]);
+    setServerCart(null);
+    billDate.reset();
+  };
+
+  const handleHoldBill = async () => {
+    if (isHolding || resumingId || isProcessing) return;
+    const bill = buildHeldBill();
+    if (!bill) {
+      errorNotification("Nothing to Hold", "Add products to the cart first");
+      return;
+    }
+    if (heldBills.length >= MAX_HELD_BILLS) {
+      errorNotification(
+        "Too Many Held Bills",
+        `You can hold up to ${MAX_HELD_BILLS} bills. Resume or discard one first.`,
+      );
+      return;
+    }
+
+    setIsHolding(true);
+    // Save first: if clearing the server cart fails, the bill is still in the cart.
+    holdBill(bill);
+    try {
+      await clearCartApi();
+      resetPosForNextCustomer();
+      await queryClient.invalidateQueries({ queryKey: ["billing-cart"] });
+      successNotification(
+        "Bill Held",
+        `${heldBillName(bill)} · ${itemsLabel(bill.itemCount)} · ${formatCurrency(
+          bill.totalAmount,
+        )}. Ready for the next customer.`,
+      );
+    } catch (err) {
+      removeHeldBill(bill.id);
+      errorNotification("Hold Failed", apiErrorMessage(err, "Could not hold the bill"));
+    } finally {
+      setIsHolding(false);
+    }
+  };
+
+  const handleResumeHeldBill = async (bill: HeldBill) => {
+    if (resumingId || isHolding || isProcessing) return;
+    setResumingId(bill.id);
+
+    // Swap: park the bill in progress first so resuming never loses it.
+    const parked = cart.length > 0 ? buildHeldBill() : null;
+    if (parked) holdBill(parked);
+
+    try {
+      const { cart: freshCart, failed, repriced } = await restoreHeldBill(bill);
+      removeHeldBill(bill.id);
+
+      // The customer's balance may have changed while the bill was held.
+      const freshCustomer = freshCart?.customer;
+      let customer = bill.customer;
+      if (customer && !customer.isWalkIn && freshCustomer) {
+        customer = {
+          ...customer,
+          outstanding: Number(freshCustomer.outstandingBalance) || 0,
+        };
+      } else if (!customer && freshCustomer) {
+        customer = customerFromCart(freshCustomer);
+      }
+
+      setShowPaymentModal(false);
+      setSelectedCustomer(customer);
+      setCustomerMode(bill.customerMode);
+      setWalkInName(bill.walkInName);
+      setWalkInPhone(bill.walkInPhone);
+      setNotes(bill.notes);
+      setAmountReceived(0);
+      setLastDueDate(null);
+      setCheckoutError("");
+      // "Today" follows the calendar; a date picked on purpose is kept.
+      if (bill.billDateOption === "today") {
+        billDate.reset();
+      } else {
+        billDate.setOption("custom");
+        billDate.setCustomDate(bill.billDate);
+      }
+      await queryClient.invalidateQueries({ queryKey: ["billing-cart"] });
+      setShowHeldBills(false);
+
+      const name = heldBillName(bill);
+      successNotification(
+        "Bill Resumed",
+        parked
+          ? `${name} is back. ${heldBillName(parked)}'s bill was held.`
+          : `${name} · ${itemsLabel(
+              Number(freshCart?.itemCount ?? bill.itemCount) || 0,
+            )} back in the cart`,
+      );
+      if (failed.length > 0) {
+        warningNotification(
+          `${itemsLabel(failed.length)} not restored`,
+          `${failed.map((f) => `${f.name}: ${f.reason}`).join(" • ")}. Add them again if needed.`,
+          false,
+        );
+      }
+      if (repriced.length > 0) {
+        warningNotification(
+          "Rates Updated",
+          repriced
+            .map(
+              (r) =>
+                `${r.name}: ${formatCurrency(r.from)} → ${formatCurrency(r.to)}`,
+            )
+            .join(" • "),
+        );
+      }
+    } catch (err) {
+      // The held bill stays in the list; refresh the cart to show its real state.
+      void queryClient.invalidateQueries({ queryKey: ["billing-cart"] });
+      errorNotification(
+        "Resume Failed",
+        `${apiErrorMessage(err, "Could not restore the bill")}. The held bill is still saved, try again.`,
+      );
+    } finally {
+      setResumingId(null);
+    }
+  };
+
+  const handleDiscardHeldBill = (bill: HeldBill) => {
+    removeHeldBill(bill.id);
+    successNotification("Held Bill Discarded", heldBillName(bill));
   };
 
   const handleProcessPayment = () => {
@@ -1460,6 +1725,10 @@ const BillingPage = () => {
             onIncludeGSTChange={(enabled) =>
               updateCartSettingsMutation.mutate({ gstEnabled: enabled, ...(fixedProductGst ? { gstRate } : {}) })
             }
+            heldCount={heldBills.length}
+            onHold={() => void handleHoldBill()}
+            onOpenHeld={() => setShowHeldBills(true)}
+            isHolding={isHolding}
           />
         )}
 
@@ -1621,7 +1890,32 @@ const BillingPage = () => {
           onAmountReceivedChange={setAmountReceived}
           onConfirm={handleConfirmPayment}
           onClose={() => setShowPaymentModal(false)}
+          onHold={() => void handleHoldBill()}
+          isHolding={isHolding}
         />
+        {showHeldBills && (
+          <HeldBillsModal
+            open={showHeldBills}
+            bills={heldBills}
+            resumingId={resumingId}
+            current={
+              cart.length > 0
+                ? {
+                    name:
+                      selectedCustomer?.name ||
+                      serverCart?.customer?.name ||
+                      walkInName ||
+                      "No customer",
+                    itemCount: totalItems,
+                    total: grandTotal,
+                  }
+                : null
+            }
+            onResume={(bill) => void handleResumeHeldBill(bill)}
+            onDiscard={handleDiscardHeldBill}
+            onClose={() => setShowHeldBills(false)}
+          />
+        )}
         <InvoiceDetailDrawer
           open={showInvoiceDetail}
           invoice={detailedInvoice}

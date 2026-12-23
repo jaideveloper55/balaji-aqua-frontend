@@ -76,3 +76,21 @@ export const QUALITY_RANGES = {
   hardness: { min: 30, max: 100, unit: "ppm" },
   chlorine: { min: 0, max: 0.5, unit: "ppm" },
 };
+
+export const STATUS_OPTIONS = (
+  Object.keys(STATUS_COLORS) as ProductionStatus[]
+).map((value) => ({ value, label: STATUS_COLORS[value].label }));
+
+/** Shift that is running at a given hour, used as the form default. */
+export const shiftForHour = (hour: number): ProductionShift =>
+  hour >= 6 && hour < 14 ? "morning" : hour >= 14 && hour < 22 ? "evening" : "night";
+
+/** Litres held by one unit of each product, for output estimates. */
+export const PRODUCT_LITRES: Record<string, number> = {
+  "20L Jar": 20,
+  "1L Bottle": 1,
+  "500ml Bottle": 0.5,
+  "250ml Cup": 0.25,
+};
+
+export const PRODUCTION_ORG_ID = "royal-beverage";

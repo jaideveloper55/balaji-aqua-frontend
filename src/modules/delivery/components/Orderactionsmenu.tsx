@@ -2,6 +2,7 @@ import { Dropdown } from "antd";
 import type { MenuProps } from "antd";
 import {
   HiOutlineBan,
+  HiOutlineCheckCircle,
   HiOutlineDotsVertical,
   HiOutlinePencil,
   HiOutlinePhone,
@@ -12,14 +13,21 @@ interface Props {
   order: Order;
   onEdit: (order: Order) => void;
   onCancel: (order: Order) => void;
+  onDeliver: (order: Order) => void;
 }
 
-const Orderactionsmenu = ({ order, onEdit, onCancel }: Props) => {
+const Orderactionsmenu = ({ order, onEdit, onCancel, onDeliver }: Props) => {
   const pending = order.status === "PENDING";
 
   const items: MenuProps["items"] = [
     ...(pending
       ? [
+          {
+            key: "deliver",
+            icon: <HiOutlineCheckCircle className="h-4 w-4" />,
+            label: "Mark delivered & bill",
+            onClick: () => onDeliver(order),
+          },
           {
             key: "edit",
             icon: <HiOutlinePencil className="h-4 w-4" />,

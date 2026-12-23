@@ -1,9 +1,11 @@
-import React, { useState } from "react";
-import { message } from "antd";
+import React, { useEffect, useState } from "react";
+import { Button, message } from "antd";
+import { useForm, useWatch } from "react-hook-form";
 import {
-  HiOutlineDocumentText,
   HiOutlineDownload,
-  HiOutlineCheckCircle,
+  HiCheckCircle,
+  HiOutlineDocumentText,
+  HiOutlineViewGrid,
 } from "react-icons/hi";
 import {
   TbFileTypePdf,
@@ -12,89 +14,121 @@ import {
   TbReportAnalytics,
 } from "react-icons/tb";
 import CustomModal from "../../../../components/common/CustomModal";
+import CustomCheckbox from "../../../../components/common/CustomCheckbox";
+import SectionLabel from "../../../../components/common/SectionLabel";
 import { ExportPayload, exportData } from "../../utils/export";
 
+export type ExportFormat = "pdf" | "excel" | "csv";
 
 interface Props {
   open: boolean;
   onClose: () => void;
-  buildPayload: (
-    format: "pdf" | "excel" | "csv",
-    sections: string[]
-  ) => ExportPayload;
+  periodLabel: string;
+  /** Rows for Excel / CSV. */
+  buildPayload: (format: ExportFormat, sections: string[]) => ExportPayload;
+  /** PDF uses the designed report layout instead of the flat rows. */
+  exportPdf: (sections: string[]) => Promise<void>;
 }
 
-const FORMATS = [
+const FORMATS: {
+  value: ExportFormat;
+  label: string;
+  description: string;
+  icon: React.ReactNode;
+  color: string;
+  bg: string;
+}[] = [
   {
-    value: "pdf" as const,
-    label: "PDF Report",
-    description: "Formatted with charts & tables",
-    icon: <TbFileTypePdf size={28} />,
+    value: "pdf",
+    label: "PDF",
+    description: "Best for sharing and printing",
+    icon: <TbFileTypePdf size={24} />,
     color: "#DC2626",
     bg: "#FEE2E2",
   },
   {
-    value: "excel" as const,
-    label: "Excel Workbook",
+    value: "excel",
+    label: "Excel",
     description: "Editable spreadsheet",
-    icon: <TbFileTypeXls size={28} />,
+    icon: <TbFileTypeXls size={24} />,
     color: "#059669",
     bg: "#D1FAE5",
   },
   {
-    value: "csv" as const,
-    label: "CSV File",
+    value: "csv",
+    label: "CSV",
     description: "Plain data, opens anywhere",
-    icon: <TbFileTypeCsv size={28} />,
+    icon: <TbFileTypeCsv size={24} />,
     color: "#2563EB",
     bg: "#DBEAFE",
   },
 ];
 
-const SECTIONS = [
-  { key: "kpis", label: "KPI Summary" },
-  { key: "revenue", label: "Revenue Trends" },
-  { key: "products", label: "Product Sales" },
-  { key: "customers", label: "Top Customers" },
-  { key: "delivery", label: "Delivery Stats" },
-  { key: "jars", label: "Jar Movement" },
-  { key: "workforce", label: "Workforce" },
-  { key: "financial", label: "Income & Expense" },
-];
+const EXPORT_SECTIONS = [
+  { key: "kpis", label: "Summary figures" },
+  { key: "revenue", label: "Daily revenue" },
+  { key: "products", label: "Product sales" },
+  { key: "customers", label: "Top customers" },
+  { key: "delivery", label: "Delivery status" },
+  { key: "financial", label: "Income & expense" },
+] as const;
+
+type SectionKey = (typeof EXPORT_SECTIONS)[number]["key"];
+
+interface ExportForm {
+  sections: Record<SectionKey, boolean>;
+}
+
+const DEFAULT_SECTIONS: Record<SectionKey, boolean> = {
+  kpis: true,
+  revenue: true,
+  products: true,
+  customers: true,
+  delivery: false,
+  financial: false,
+};
 
 const ExportReportModal: React.FC<Props> = ({
   open,
   onClose,
+  periodLabel,
   buildPayload,
+  exportPdf,
 }) => {
-  const [format, setFormat] = useState<"pdf" | "excel" | "csv">("excel");
-  const [selected, setSelected] = useState<string[]>([
-    "kpis",
-    "revenue",
-    "products",
-    "customers",
-  ]);
+  const [format, setFormat] = useState<ExportFormat>("pdf");
   const [exporting, setExporting] = useState(false);
+  const {
+    control,
+    setValue,
+    reset,
+    formState: { errors },
+  } = useForm<ExportForm>({ defaultValues: { sections: DEFAULT_SECTIONS } });
 
-  const toggleSection = (key: string) => {
-    setSelected((prev) =>
-      prev.includes(key) ? prev.filter((s) => s !== key) : [...prev, key]
+  const sections = useWatch({ control, name: "sections" });
+  const selected = EXPORT_SECTIONS.filter((s) => sections?.[s.key]).map(
+    (s) => s.key
+  );
+  const allSelected = selected.length === EXPORT_SECTIONS.length;
+
+  useEffect(() => {
+    if (open) reset({ sections: DEFAULT_SECTIONS });
+  }, [open, reset]);
+
+  const toggleAll = () =>
+    EXPORT_SECTIONS.forEach((s) =>
+      setValue(`sections.${s.key}`, !allSelected, { shouldDirty: true })
     );
-  };
 
   const handleExport = async () => {
-    if (selected.length === 0) {
-      message.warning("Please select at least one section");
-      return;
-    }
+    if (selected.length === 0) return;
     try {
       setExporting(true);
-      const payload = buildPayload(format, selected);
-      await exportData(format, payload);
-      message.success(`${format.toUpperCase()} downloaded`);
+      if (format === "pdf") await exportPdf(selected);
+      else await exportData(format, buildPayload(format, selected));
+      message.success("Report downloaded");
       onClose();
     } catch (e: any) {
-      message.error(`Export failed: ${e.message || "Unknown error"}`);
+      message.error(`Export failed: ${e?.message || "Unknown error"}`);
     } finally {
       setExporting(false);
     }
@@ -104,72 +138,93 @@ const ExportReportModal: React.FC<Props> = ({
     <CustomModal
       open={open}
       onClose={onClose}
-      title="Export Report"
-      subtitle="Choose format and sections"
+      title="Export report"
+      subtitle={periodLabel}
       icon={<TbReportAnalytics size={22} />}
-      iconTone="blue"
-      size="3xl"
+      size="2xl"
+      closeOnEsc={!exporting}
+      closeOnOverlayClick={!exporting}
       footer={
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <p className="text-xs text-slate-500">
-            <span className="font-semibold text-slate-700">
-              {selected.length}
-            </span>{" "}
-            section{selected.length !== 1 ? "s" : ""} selected
+            {selected.length === 0 ? (
+              <span className="text-red-500 font-medium">
+                Select at least one section
+              </span>
+            ) : (
+              <>
+                <span className="font-semibold text-slate-700">
+                  {selected.length}
+                </span>{" "}
+                of {EXPORT_SECTIONS.length} sections
+              </>
+            )}
           </p>
           <div className="flex gap-2">
-            <button
+            <Button
               onClick={onClose}
               disabled={exporting}
-              className="px-4 py-2 text-sm font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition disabled:opacity-50"
+              className="!rounded-xl !h-9"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
+              type="primary"
+              icon={<HiOutlineDownload size={15} />}
               onClick={handleExport}
-              disabled={exporting || selected.length === 0}
-              className="px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-blue-500 to-indigo-600 rounded-lg hover:opacity-90 transition flex items-center gap-2 disabled:opacity-50 shadow-sm"
+              loading={exporting}
+              disabled={selected.length === 0}
+              className="!rounded-xl !h-9 !font-semibold"
             >
-              <HiOutlineDownload />
-              {exporting ? "Generating…" : `Download ${format.toUpperCase()}`}
-            </button>
+              Download {FORMATS.find((f) => f.value === format)?.label}
+            </Button>
           </div>
         </div>
       }
     >
       <div className="space-y-6">
         <div>
-          <p className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3">
-            Choose Format
-          </p>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <SectionLabel icon={HiOutlineDocumentText} title="Format" />
+          <div
+            className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3"
+            role="radiogroup"
+            aria-label="Export format"
+          >
             {FORMATS.map((f) => {
               const active = format === f.value;
               return (
                 <button
                   key={f.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
                   onClick={() => setFormat(f.value)}
-                  className={`relative text-left p-4 rounded-xl border-2 transition-all ${
+                  className={`relative flex items-center gap-3 text-left p-3 rounded-xl border-2 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand-primary)] ${
                     active
-                      ? "border-blue-500 bg-blue-50/50 shadow-md"
+                      ? "border-[color:var(--brand-primary)] bg-[var(--brand-soft)]"
                       : "border-slate-200 bg-white hover:border-slate-300"
                   }`}
                 >
-                  {active && (
-                    <div className="absolute top-2 right-2 w-5 h-5 rounded-full bg-blue-500 flex items-center justify-center">
-                      <HiOutlineCheckCircle size={16} className="text-white" />
-                    </div>
-                  )}
                   <div
-                    className="w-12 h-12 rounded-xl flex items-center justify-center mb-3"
+                    className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
                     style={{ background: f.bg, color: f.color }}
                   >
                     {f.icon}
                   </div>
-                  <p className="font-bold text-sm text-slate-800">{f.label}</p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    {f.description}
-                  </p>
+                  <div className="min-w-0">
+                    <p className="font-bold text-sm text-slate-800">
+                      {f.label}
+                    </p>
+                    <p className="text-[11px] text-slate-500 leading-snug">
+                      {f.description}
+                    </p>
+                  </div>
+                  {active && (
+                    <HiCheckCircle
+                      size={18}
+                      className="absolute top-2 right-2 text-[color:var(--brand-primary)]"
+                    />
+                  )}
                 </button>
               );
             })}
@@ -177,83 +232,39 @@ const ExportReportModal: React.FC<Props> = ({
         </div>
 
         <div>
-          <div className="flex items-center justify-between mb-3">
-            <p className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-              Sections to Include
-            </p>
+          <div className="flex items-center justify-between">
+            <SectionLabel icon={HiOutlineViewGrid} title="Include" />
             <button
-              onClick={() =>
-                setSelected(
-                  selected.length === SECTIONS.length
-                    ? []
-                    : SECTIONS.map((s) => s.key)
-                )
-              }
-              className="text-xs font-semibold text-blue-600 hover:text-blue-700"
+              type="button"
+              onClick={toggleAll}
+              className="text-xs font-semibold text-[color:var(--brand-primary)] hover:underline mb-2"
             >
-              {selected.length === SECTIONS.length
-                ? "Deselect all"
-                : "Select all"}
+              {allSelected ? "Clear all" : "Select all"}
             </button>
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            {SECTIONS.map((s) => {
-              const active = selected.includes(s.key);
-              return (
-                <button
-                  key={s.key}
-                  onClick={() => toggleSection(s.key)}
-                  className={`flex items-center gap-3 p-3 rounded-lg border transition-all ${
-                    active
-                      ? "border-blue-300 bg-blue-50/40"
-                      : "border-slate-200 hover:border-slate-300"
-                  }`}
-                >
-                  <div
-                    className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition ${
-                      active
-                        ? "border-blue-500 bg-blue-500"
-                        : "border-slate-300"
-                    }`}
-                  >
-                    {active && (
-                      <svg
-                        width="12"
-                        height="12"
-                        viewBox="0 0 12 12"
-                        fill="none"
-                      >
-                        <path
-                          d="M2 6L5 9L10 3"
-                          stroke="white"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                    )}
-                  </div>
-                  <span className="text-sm font-semibold text-slate-700">
-                    {s.label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="flex gap-3 p-3 rounded-lg bg-blue-50 border border-blue-100">
-          <HiOutlineDocumentText
-            className="text-blue-600 shrink-0 mt-0.5"
-            size={18}
-          />
-          <div>
-            <p className="text-xs font-semibold text-blue-900">
-              Tip: PDF is best for sharing
-            </p>
-            <p className="text-[11px] text-blue-700 mt-0.5">
-              Excel keeps data editable. CSV works with any tool.
-            </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-1">
+            {EXPORT_SECTIONS.map((s) => (
+              <div
+                key={s.key}
+                className={`rounded-xl border transition-colors ${
+                  sections?.[s.key]
+                    ? "border-[color:var(--brand-300)] bg-[var(--brand-soft)]"
+                    : "border-slate-200 hover:border-slate-300"
+                }`}
+              >
+                <CustomCheckbox
+                  name={`sections.${s.key}`}
+                  control={control}
+                  errors={errors}
+                  label={
+                    <span className="text-sm font-semibold text-slate-700">
+                      {s.label}
+                    </span>
+                  }
+                  className="!flex !w-full !items-center !px-3 !py-2.5 !m-0"
+                />
+              </div>
+            ))}
           </div>
         </div>
       </div>

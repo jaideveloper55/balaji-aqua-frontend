@@ -9,6 +9,7 @@ import {
   HiOutlineCheckCircle,
   HiOutlineCheck,
   HiOutlineCalendar,
+  HiOutlinePause,
 } from "react-icons/hi";
 import { HiMiniQrCode, HiBuildingLibrary } from "react-icons/hi2";
 import { Customer } from "../../types/billing";
@@ -42,6 +43,9 @@ interface Props {
     extraPayment?: number
   ) => void;
   onClose: () => void;
+  /** Park this bill and free the POS for the next customer. */
+  onHold?: () => void;
+  isHolding?: boolean;
 }
 
 const BUSINESS_UPI_ID = "8015929891@cnrb";
@@ -103,6 +107,8 @@ const PaymentModal: React.FC<Props> = ({
   onAmountReceivedChange,
   onConfirm,
   onClose,
+  onHold,
+  isHolding = false,
 }) => {
   const [upiReference, setUpiReference] = useState("");
   const [upiVerified, setUpiVerified] = useState(false);
@@ -367,6 +373,22 @@ const PaymentModal: React.FC<Props> = ({
       >
         Cancel
       </button>
+      {onHold && (
+        <button
+          type="button"
+          onClick={onHold}
+          disabled={isProcessing || isHolding}
+          title="Park this bill and serve the next customer (F8)"
+          className="shrink-0 px-4 py-2.5 rounded-xl border border-[color:var(--brand-200)] bg-[var(--brand-soft)] text-[color:var(--brand-primary)] text-[13px] font-semibold flex items-center justify-center gap-1.5 hover:border-[color:var(--brand-400)] disabled:opacity-50"
+        >
+          {isHolding ? (
+            <span className="w-4 h-4 border-2 border-[color:var(--brand-300)] border-t-[color:var(--brand-primary)] rounded-full animate-spin" />
+          ) : (
+            <HiOutlinePause className="w-4 h-4" />
+          )}
+          Hold bill
+        </button>
+      )}
       <button
         onClick={handleConfirm}
         disabled={confirmDisabled}

@@ -210,7 +210,7 @@ export const getExpenseApi = (id: string) => authAxios.get(`/expenses/${id}`);
 /**
  * POST /expenses
  * "Add Expense" modal submit button
- * Roles: ADMIN, SUPER_ADMIN only
+ * Roles: SUPER_ADMIN, ADMIN, STAFF
  */
 export const createExpenseApi = (data: CreateExpensePayload) =>
   authAxios.post("/expenses", data);

@@ -118,7 +118,7 @@ const Categoriespanel: React.FC = () => {
     onError: (err: any) => {
       errorNotification(
         "Save Failed",
-        err?.response?.data?.message ?? "Could not save budget"
+        err?.message ?? "Could not save budget"
       );
     },
   });
@@ -140,7 +140,7 @@ const Categoriespanel: React.FC = () => {
     onError: (err: any) => {
       errorNotification(
         "Create Failed",
-        err?.response?.data?.message ?? "Could not create category"
+        err?.message ?? "Could not create category"
       );
     },
   });

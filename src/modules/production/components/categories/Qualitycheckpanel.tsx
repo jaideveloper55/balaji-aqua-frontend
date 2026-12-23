@@ -39,8 +39,8 @@ const RangeCell: React.FC<{
     <Tooltip
       title={`${label}: ${value}${range.unit} (Range: ${range.min}-${range.max}${range.unit})`}
     >
-      <div className="min-w-[100px]">
-        <div className="flex items-baseline justify-between mb-1">
+      <div className="w-24 mx-auto">
+        <div className="flex items-baseline justify-center mb-1">
           <span
             className={`text-sm font-bold tabular-nums ${
               inRange ? "text-slate-800" : "text-red-600"
@@ -72,11 +72,11 @@ const QualityCheckPanel: React.FC<Props> = ({ data, loading }) => {
     {
       title: "Batch / Date",
       key: "batch",
-      width: 180,
-      fixed: "left",
+      width: 200,
+      align: "center",
       render: (_, row) => (
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-emerald-400 to-cyan-500 flex items-center justify-center text-white shrink-0">
+        <div className="inline-flex items-center gap-3 text-left">
+          <div className="w-9 h-9 rounded-xl bg-[var(--brand-soft)] text-[color:var(--brand-primary)] flex items-center justify-center shrink-0">
             <HiOutlineBeaker size={18} />
           </div>
           <div className="min-w-0">
@@ -98,6 +98,7 @@ const QualityCheckPanel: React.FC<Props> = ({ data, loading }) => {
       dataIndex: "tds",
       key: "tds",
       width: 130,
+      align: "center",
       render: (v: number) => (
         <RangeCell value={v} range={QUALITY_RANGES.tds} label="TDS" />
       ),
@@ -107,6 +108,7 @@ const QualityCheckPanel: React.FC<Props> = ({ data, loading }) => {
       dataIndex: "ph",
       key: "ph",
       width: 130,
+      align: "center",
       render: (v: number) => (
         <RangeCell value={v} range={QUALITY_RANGES.ph} label="pH" />
       ),
@@ -116,6 +118,7 @@ const QualityCheckPanel: React.FC<Props> = ({ data, loading }) => {
       dataIndex: "temperature",
       key: "temperature",
       width: 130,
+      align: "center",
       render: (v: number) => (
         <RangeCell
           value={v}
@@ -129,6 +132,7 @@ const QualityCheckPanel: React.FC<Props> = ({ data, loading }) => {
       dataIndex: "hardness",
       key: "hardness",
       width: 130,
+      align: "center",
       render: (v: number) => (
         <RangeCell value={v} range={QUALITY_RANGES.hardness} label="Hardness" />
       ),
@@ -138,6 +142,7 @@ const QualityCheckPanel: React.FC<Props> = ({ data, loading }) => {
       dataIndex: "result",
       key: "result",
       width: 110,
+      align: "center",
       render: (q: QualityResult) => <StatusBadge q={q} />,
     },
     {
@@ -145,6 +150,7 @@ const QualityCheckPanel: React.FC<Props> = ({ data, loading }) => {
       dataIndex: "inspector",
       key: "inspector",
       width: 140,
+      align: "center",
       render: (name: string) => (
         <span className="text-sm text-slate-700">{name}</span>
       ),
@@ -157,8 +163,9 @@ const QualityCheckPanel: React.FC<Props> = ({ data, loading }) => {
       dataSource={data}
       rowKey="id"
       loading={loading}
-      scroll={{ x: 950 }}
-      pagination={{ pageSize: 8 }}
+      tableLayout="fixed"
+      scroll={{ x: 960 }}
+      pagination={{ pageSize: 8, hideOnSinglePage: true }}
     />
   );
 };

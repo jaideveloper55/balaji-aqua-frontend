@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useForm, useWatch } from "react-hook-form";
 import { Button, DatePicker, Modal } from "antd";
 import dayjs from "dayjs";
-import { HiOutlineClipboardList, HiOutlineExclamation } from "react-icons/hi";
+import {
+  HiOutlineClipboardList,
+  HiOutlineExclamation,
+  HiOutlineUserAdd,
+} from "react-icons/hi";
 import CustomModal from "../../../components/common/CustomModal";
 import CustomSelect from "../../../components/common/CustomSelect";
 import {
@@ -13,15 +18,20 @@ import {
   splitSlot,
   todayIST,
 } from "../constants/Orderconstants";
-import { DUMMY_BOYS, productsFor } from "../constants/Orderdummy";
+import { DELIVERY_KEYS, getDeliveryOptionsApi } from "../api/Delivery.api";
 import type {
+  DeliveryOptions,
   Order,
   OrderFormValues,
   OrderPayload,
   PickerCustomer,
 } from "../types/Orders";
 import Customerpicker from "../components/Customerpicker";
-import Productpicker, { qtyKey, toQty } from "../components/Productpicker";
+import Productpicker, {
+  qtyKey,
+  toQty,
+  type PickerProduct,
+} from "../components/Productpicker";
 import CustomTextArea from "../../../components/common/Customtextarea";
 
 const DAY = "YYYY-MM-DD";
@@ -30,9 +40,15 @@ interface Props {
   open: boolean;
   /** Give an order to EDIT it; leave out to create a new one. */
   order?: Order | null;
+  /** The save request is running: lock the Save button. The page closes the modal on success. */
+  saving?: boolean;
   onClose: () => void;
   /** Called with the finished form when the person presses Save. */
   onSave: (payload: OrderPayload) => void;
+  /** Opens "Add delivery boy"; leave out when the person can't add accounts. */
+  onAddBoy?: () => void;
+  /** A delivery boy just added from this form: pick them. */
+  newBoyId?: string | null;
 }
 
 // Small section title used on both sides of the form.
@@ -45,7 +61,15 @@ const Section = ({ title, hint }: { title: string; hint?: string }) => (
 
 const NO_PRODUCTS = "Add at least one product – tap + next to a product.";
 
-const Createordermodal = ({ open, order, onClose, onSave }: Props) => {
+const Createordermodal = ({
+  open,
+  order,
+  saving,
+  onClose,
+  onSave,
+  onAddBoy,
+  newBoyId,
+}: Props) => {
   const isEdit = !!order;
   const today = todayIST();
   const tomorrow = addDays(today, 1);
@@ -91,8 +115,39 @@ const Createordermodal = ({ open, order, onClose, onSave }: Props) => {
   const qty = watch("qty");
   const productSearch = useWatch({ control, name: "productSearch" }) ?? "";
 
-  // ── Products with THIS customer's rates ───────────────────────────────────────────────────────
-  const products = productsFor(customerId || undefined);
+  // ── Products with THIS customer's rates (+ delivery boys) from the API ──────────────────────────
+  const { data: options, isLoading: optionsLoading } = useQuery<DeliveryOptions>({
+    queryKey: [...DELIVERY_KEYS.options, customerId || "none"],
+    queryFn: () =>
+      getDeliveryOptionsApi(customerId || undefined).then((r) => r.data),
+    staleTime: 1000 * 60,
+  });
+
+  // Editing: this order already holds its own units, so count them as available to it again.
+  const heldByThisOrder = new Map(
+    order?.stockReserved ? order.items.map((i) => [i.productId, i.qty]) : []
+  );
+  const products: PickerProduct[] = (options?.products ?? []).map((p) => ({
+    ...p,
+    stock: p.stock + (heldByThisOrder.get(p.id) ?? 0),
+  }));
+  // A product on the order may have been switched off since. Keep it visible (marked
+  // unavailable) at its booked price, so saving doesn't silently drop it.
+  if (order && options) {
+    for (const i of order.items) {
+      if (products.some((p) => p.id === i.productId)) continue;
+      products.push({
+        id: i.productId,
+        name: i.name,
+        unit: i.unit,
+        basePrice: i.unitPrice ?? 0,
+        unitPrice: i.unitPrice ?? 0,
+        isSpecialRate: false,
+        stock: 0,
+        unavailable: true,
+      });
+    }
+  }
 
   // ── Live totals ───────────────────────────────────────────────────────────────────────────────
   // NOT useMemo on purpose: react-hook-form's watch("qty") returns the SAME object after a nested
@@ -121,8 +176,16 @@ const Createordermodal = ({ open, order, onClose, onSave }: Props) => {
       }
     );
 
+  // A delivery boy added from this form is picked as soon as they show up in the list.
+  const boyListed = (options?.boys ?? []).some((b) => b.id === newBoyId);
+  useEffect(() => {
+    if (newBoyId && boyListed) {
+      setValue("assignedToId", newBoyId, { shouldDirty: true });
+    }
+  }, [newBoyId, boyListed, setValue]);
+
   // ── Choices for the delivery boy dropdown ─────────────────────────────────────────────────────
-  const boyOptions = DUMMY_BOYS.map((b) => ({
+  const boyOptions = (options?.boys ?? []).map((b) => ({
     value: b.id,
     label: b.phone ? `${b.name} · ${b.phone}` : b.name,
   }));
@@ -139,6 +202,22 @@ const Createordermodal = ({ open, order, onClose, onSave }: Props) => {
       setItemsError(NO_PRODUCTS);
       return;
     }
+    // Booking holds stock, so never ask for more than is available (the server refuses it too)
+    const tooMany = lines.filter(
+      (l) => !l.product.unavailable && l.quantity > l.product.stock
+    );
+    if (tooMany.length > 0) {
+      setItemsError(
+        `Not enough stock: ${tooMany
+          .map((l) =>
+            l.product.stock > 0
+              ? `${l.product.name} (only ${l.product.stock} available)`
+              : `${l.product.name} (out of stock)`
+          )
+          .join(", ")}. Lower the quantity to continue.`
+      );
+      return;
+    }
     onSave({
       customerId: v.customerId,
       items: lines.map((l) => ({
@@ -150,7 +229,8 @@ const Createordermodal = ({ open, order, onClose, onSave }: Props) => {
       assignedToId: v.assignedToId || null,
       note: v.note.trim() || null,
     });
-    onClose();
+    // No onClose() here: the page closes the modal once the server has saved it,
+    // so a server error keeps everything the person typed.
   };
 
   // ── Closing: ask before throwing away typed work ──────────────────────────────────────────────
@@ -219,6 +299,7 @@ const Createordermodal = ({ open, order, onClose, onSave }: Props) => {
               className="!rounded-xl"
               htmlType="submit"
               form="order-form"
+              loading={saving}
             >
               {isEdit ? "Save Changes" : "Create Order"}
             </Button>
@@ -340,7 +421,41 @@ const Createordermodal = ({ open, order, onClose, onSave }: Props) => {
                 size="large"
                 placeholder="Assign later"
                 options={boyOptions}
+                notFoundContent={
+                  <div className="flex flex-col items-center gap-2 px-2 py-4 text-center">
+                    <p className="text-sm font-semibold text-slate-700">
+                      No delivery boys yet
+                    </p>
+                    {onAddBoy ? (
+                      <Button
+                        type="primary"
+                        size="small"
+                        icon={<HiOutlineUserAdd size={14} />}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={onAddBoy}
+                        className="!rounded-lg"
+                      >
+                        Add delivery boy
+                      </Button>
+                    ) : (
+                      <p className="text-xs text-slate-500">
+                        Ask an Admin to add one. You can still save and
+                        assign later.
+                      </p>
+                    )}
+                  </div>
+                }
               />
+              {onAddBoy && boyOptions.length > 0 && (
+                <button
+                  type="button"
+                  onClick={onAddBoy}
+                  className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-[color:var(--brand-primary)] hover:underline"
+                >
+                  <HiOutlineUserAdd size={13} />
+                  Add delivery boy
+                </button>
+              )}
             </div>
           </div>
 
@@ -378,6 +493,7 @@ const Createordermodal = ({ open, order, onClose, onSave }: Props) => {
             control={control}
             errors={errors}
             products={products}
+            loading={optionsLoading}
             qty={qty}
             search={productSearch}
             onStep={setQty}

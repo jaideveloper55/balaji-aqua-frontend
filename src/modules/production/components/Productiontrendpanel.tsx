@@ -145,10 +145,10 @@ const ProductionTrendPanel: React.FC<Props> = ({ data }) => {
   );
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-100 p-6">
+    <div className="bg-white rounded-2xl border border-slate-200 p-5">
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-5">
         <div>
-          <h3 className="text-base font-bold text-slate-800">
+          <h3 className="text-[15px] font-bold text-slate-800">
             Production Trends
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">

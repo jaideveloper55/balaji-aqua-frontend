@@ -85,7 +85,7 @@ const TodayEventsPanel: React.FC<Props> = ({ events, onViewAll }) => (
           size="small"
           type="text"
           onClick={onViewAll}
-          className="!text-[11px] !text-blue-600 !font-semibold"
+          className="!text-[11px] !text-[color:var(--brand-primary)] !font-semibold"
         >
           All <HiOutlineArrowSmRight size={12} />
         </Button>

@@ -14,6 +14,8 @@ export interface DashboardKpis {
 export interface SmartAlert {
   label: string;
   color: "red" | "amber" | "blue";
+  /** Opens the page where the user can act on this alert. */
+  onClick?: () => void;
 }
 
 // One slice of the payment-mode chart

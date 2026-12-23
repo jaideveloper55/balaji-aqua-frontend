@@ -189,7 +189,7 @@ const Recurringpanel: React.FC = () => {
     onError: (err: any) => {
       errorNotification(
         "Failed to Add",
-        err?.response?.data?.message ?? "Could not create recurring expense"
+        err?.message ?? "Could not create recurring expense"
       );
     },
   });
@@ -212,7 +212,7 @@ const Recurringpanel: React.FC = () => {
     onError: (err: any) => {
       errorNotification(
         "Update Failed",
-        err?.response?.data?.message ?? "Could not update schedule"
+        err?.message ?? "Could not update schedule"
       );
     },
   });
@@ -231,7 +231,7 @@ const Recurringpanel: React.FC = () => {
     onError: (err: any) => {
       errorNotification(
         "Toggle Failed",
-        err?.response?.data?.message ?? "Could not update schedule"
+        err?.message ?? "Could not update schedule"
       );
     },
   });

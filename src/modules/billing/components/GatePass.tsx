@@ -1,102 +1,179 @@
 import React from "react";
 import { Invoice } from "../types/billing";
-import { COMPANY_INFO } from "../constants/Mockdata";
+import { formatBillDate } from "../utils/billDate";
+import {
+  capsStyle,
+  Divider,
+  INK,
+  Field,
+  InvertBand,
+  ShopHeader,
+  paperStyle,
+} from "./ReceiptParts";
 
 interface Props {
   invoice: Invoice;
 }
 
+/** Gate pass: identity + quantities only. No rates, no amounts. */
 const GatePass: React.FC<Props> = ({ invoice }) => {
   const totalQty = invoice.items.reduce((sum, item) => sum + item.qty, 0);
+  const billDate = invoice.invoiceDate
+    ? formatBillDate(invoice.invoiceDate)
+    : invoice.date;
 
   return (
-    <div
-      id="gate-pass"
-      style={{
-        width: "80mm",
-        padding: "4mm 3mm",
-        margin: "0 auto",
-        background: "#fff",
-        color: "#000",
-        fontFamily: "'Courier New', monospace",
-        fontSize: "12px",
-        fontWeight: 600, // darker thermal print
-        lineHeight: 1.45,
-      }}
-    >
-      {/* ── SHOP HEADER (same as the bill) ── */}
-      <div style={{ textAlign: "center", fontWeight: 700, fontSize: "15px" }}>
-        {COMPANY_INFO.name}
-      </div>
-      <div style={{ textAlign: "center", fontSize: "11px" }}>
-        {COMPANY_INFO.address}
-      </div>
-      <div style={{ textAlign: "center", fontSize: "11px" }}>
-        Phone : {COMPANY_INFO.phone}
+    <div id="gate-pass" style={paperStyle}>
+      <ShopHeader compact />
+
+      <InvertBand
+        style={{
+          textAlign: "center",
+          fontSize: "15px",
+          fontWeight: 800,
+          letterSpacing: "4px",
+          marginTop: "8px",
+        }}
+      >
+        GATE PASS
+      </InvertBand>
+
+      {/* Bill number large: it is what the gate checks against */}
+      <div style={{ textAlign: "center", margin: "8px 0 6px" }}>
+        <div style={capsStyle}>Bill No</div>
+        <div
+          style={{
+            fontSize: "16px",
+            fontWeight: 800,
+            letterSpacing: "0.5px",
+            color: INK,
+          }}
+        >
+          {invoice.invoiceNo}
+        </div>
       </div>
 
       <div
         style={{
-          textAlign: "center",
-          fontWeight: 700,
-          fontSize: "16px",
-          margin: "8px 0 4px",
-          letterSpacing: "1px",
+          display: "grid",
+          gridTemplateColumns: "1.25fr 1fr",
+          columnGap: "8px",
         }}
       >
-        GATE PASS
+        <Field label="Customer" value={invoice.customerName} />
+        <Field label="Date" value={billDate} align="right" />
       </div>
+      {invoice.eventName && (
+        <div style={{ marginTop: "6px" }}>
+          <Field
+            label="Event"
+            value={
+              invoice.eventNumber
+                ? `${invoice.eventName} (${invoice.eventNumber})`
+                : invoice.eventName
+            }
+          />
+        </div>
+      )}
 
-      <div style={{ borderTop: "1px dashed #000", margin: "6px 0" }} />
-
-      {/* ── BILL META (no time-of-money stuff, just identity) ── */}
-      <Row label="Bill No:" value={invoice.invoiceNo} />
-      <Row label="Customer:" value={invoice.customerName} />
-      <Row label="Bill Date:" value={invoice.date} />
-
-      <div style={{ borderTop: "1px dashed #000", margin: "6px 0" }} />
-
-      {/* ── ITEM TABLE: only Item Name + Qty. NO Rate, NO Amount. ── */}
-      <div style={{ display: "flex", fontWeight: 700, fontSize: "12px" }}>
-        <span style={{ flex: 2 }}>Item Name</span>
-        <span style={{ flex: 1, textAlign: "right" }}>Qty</span>
+      {/* ── ITEMS with tick boxes for the gate check ── */}
+      <Divider variant="thick" gap={8} />
+      <div
+        style={{
+          ...capsStyle,
+          color: INK,
+          display: "flex",
+          justifyContent: "space-between",
+        }}
+      >
+        <span>✓ &nbsp;Item</span>
+        <span>Qty</span>
       </div>
-      <div style={{ borderTop: "1px solid #000", margin: "3px 0" }} />
+      <Divider variant="solid" gap={4} />
 
       {invoice.items.map((item, idx) => (
         <div
           key={idx}
-          style={{ display: "flex", fontSize: "12px", marginBottom: "3px" }}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "7px",
+            padding: "5px 0",
+            borderBottom:
+              idx < invoice.items.length - 1 ? "1px dotted #000" : "none",
+          }}
         >
-          <span style={{ flex: 2 }}>{item.product}</span>
-          <span style={{ flex: 1, textAlign: "right" }}>{item.qty}</span>
+          <span
+            style={{
+              width: "11px",
+              height: "11px",
+              border: `1.5px solid ${INK}`,
+              borderRadius: "2px",
+              flexShrink: 0,
+            }}
+          />
+          <span
+            style={{
+              flex: 1,
+              fontSize: "13px",
+              fontWeight: 700,
+              wordBreak: "break-word",
+            }}
+          >
+            {item.product}
+          </span>
+          <span style={{ fontSize: "16px", fontWeight: 800 }}>{item.qty}</span>
         </div>
       ))}
 
-      <div style={{ borderTop: "1px dashed #000", margin: "6px 0" }} />
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          border: `2px solid ${INK}`,
+          borderRadius: "4px",
+          padding: "5px 8px",
+          marginTop: "7px",
+        }}
+      >
+        <span
+          style={{
+            ...capsStyle,
+            color: INK,
+            fontSize: "11px",
+            letterSpacing: "2px",
+          }}
+        >
+          Total Qty
+        </span>
+        <span style={{ fontSize: "20px", fontWeight: 800 }}>{totalQty}</span>
+      </div>
 
-      {/* ── TOTAL QTY (the only "total" a gate pass has) ── */}
-      <div style={{ fontWeight: 700 }}>Total Qty: {totalQty}</div>
+      {/* ── SIGN-OFF ── */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "1fr 1fr",
+          columnGap: "14px",
+          marginTop: "26px",
+          textAlign: "center",
+        }}
+      >
+        {["Checked by", "Received by"].map((label) => (
+          <div key={label}>
+            <div style={{ borderTop: "1px solid #000", paddingTop: "3px" }} />
+            <div style={capsStyle}>{label}</div>
+          </div>
+        ))}
+      </div>
 
-      <div style={{ borderTop: "1px dashed #000", margin: "6px 0" }} />
-      <div style={{ textAlign: "center", fontSize: "12px" }}>
-        -: Goods Verified at Gate :-
+      <Divider gap={9} />
+      <div style={{ textAlign: "center", fontSize: "10.5px" }}>
+        Goods verified at gate · Not a bill
       </div>
     </div>
   );
 };
-
-const Row: React.FC<{ label: string; value: string }> = ({ label, value }) => (
-  <div
-    style={{
-      display: "flex",
-      justifyContent: "space-between",
-      fontSize: "11px",
-    }}
-  >
-    <span>{label}</span>
-    <span>{value}</span>
-  </div>
-);
 
 export default GatePass;

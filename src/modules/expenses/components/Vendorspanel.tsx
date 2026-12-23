@@ -21,6 +21,7 @@ import { HiOutlineWrench } from "react-icons/hi2";
 
 import SearchInput from "../../../components/common/SearchInput";
 import Vendorformmodal from "./Vendorformmodal";
+import { useAuthStore } from "../../../store/auth.store";
 import {
   successNotification,
   errorNotification,
@@ -107,6 +108,8 @@ const DEFAULT_STYLE = CATEGORY_STYLE["Office"];
 
 const Vendorspanel: React.FC = () => {
   const queryClient = useQueryClient();
+  // The API lets only admins delete, so staff don't get the button.
+  const canDelete = useAuthStore((s) => s.user?.role !== "STAFF");
   const [search, setSearch] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<any | null>(null);
@@ -202,7 +205,7 @@ const Vendorspanel: React.FC = () => {
     onError: (err: any) => {
       errorNotification(
         "Failed to Add Vendor",
-        err?.response?.data?.message ?? "Could not create vendor"
+        err?.message ?? "Could not create vendor"
       );
     },
   });
@@ -221,7 +224,7 @@ const Vendorspanel: React.FC = () => {
     onError: (err: any) => {
       errorNotification(
         "Update Failed",
-        err?.response?.data?.message ?? "Could not update vendor"
+        err?.message ?? "Could not update vendor"
       );
     },
   });
@@ -238,7 +241,7 @@ const Vendorspanel: React.FC = () => {
     onError: (err: any) => {
       errorNotification(
         "Cannot Delete",
-        err?.response?.data?.message ?? "Vendor is in use"
+        err?.message ?? "Vendor is in use"
       );
     },
   });
@@ -432,22 +435,24 @@ const Vendorspanel: React.FC = () => {
                     )}
                   </p>
                   {/* Delete button — stops card click propagation */}
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (
-                        window.confirm(
-                          `Delete ${v.name}? This cannot be undone.`
-                        )
-                      ) {
-                        deleteMutation.mutate(v.id);
-                      }
-                    }}
-                    disabled={deleteMutation.isPending}
-                    className="text-[11px] text-slate-400 hover:text-rose-600 font-medium disabled:opacity-50"
-                  >
-                    Delete
-                  </button>
+                  {canDelete && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (
+                          window.confirm(
+                            `Delete ${v.name}? This cannot be undone.`
+                          )
+                        ) {
+                          deleteMutation.mutate(v.id);
+                        }
+                      }}
+                      disabled={deleteMutation.isPending}
+                      className="text-[11px] text-slate-400 hover:text-rose-600 font-medium disabled:opacity-50"
+                    >
+                      Delete
+                    </button>
+                  )}
                 </div>
               </div>
             );

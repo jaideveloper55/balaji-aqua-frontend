@@ -46,6 +46,10 @@ interface Props {
   onDiscountChange: (v: number) => void;
   onPay: () => void;
   onIncludeGSTChange: (v: boolean) => void;
+  heldCount: number;
+  onHold: () => void;
+  onOpenHeld: () => void;
+  isHolding?: boolean;
 }
 
 const POSTab: React.FC<Props> = (p) => {
@@ -122,6 +126,10 @@ const POSTab: React.FC<Props> = (p) => {
         onNotesChange={p.onNotesChange}
         onDiscountChange={p.onDiscountChange}
         onPay={p.onPay}
+        heldCount={p.heldCount}
+        onHold={p.onHold}
+        onOpenHeld={p.onOpenHeld}
+        isHolding={p.isHolding}
       />
     </div>
   );

@@ -34,6 +34,10 @@ interface CustomSelectProps {
   }[];
   suffixIcon?: ReactNode;
   value?: string | number | null;
+  /** Option field the search box matches against, e.g. "label" to search by name. */
+  optionFilterProp?: string;
+  /** Shown in the open dropdown when there are no options, e.g. an "Add" button. */
+  notFoundContent?: ReactNode;
 }
 
 const CustomSelect = (props: CustomSelectProps) => {
@@ -55,6 +59,8 @@ const CustomSelect = (props: CustomSelectProps) => {
     size="middle",
     showSearch,
     onSelect,
+    optionFilterProp,
+    notFoundContent,
   } = props;
 
   const errorMessage = get(errors, name)?.message;
@@ -91,6 +97,7 @@ const CustomSelect = (props: CustomSelectProps) => {
               <Select
                 id={name}
                 showSearch={showSearch}
+                optionFilterProp={optionFilterProp}
                 placeholder={placeholder}
                 size={size}
                 loading={isLoading}
@@ -113,6 +120,7 @@ const CustomSelect = (props: CustomSelectProps) => {
                 allowClear
                 disabled={disabled}
                 suffixIcon={suffixIcon}
+                notFoundContent={notFoundContent}
                 getPopupContainer={(trigger) =>
                   trigger.parentElement || document.body
                 }

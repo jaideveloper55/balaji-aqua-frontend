@@ -22,6 +22,7 @@ import type {
   CustomerType,
   DeliveryFrequency,
   PaymentMode,
+  UpdateCustomerRequest,
 } from "../types/Customer";
 import {
   errorNotification,
@@ -76,6 +77,7 @@ const CustomerModal: React.FC<CustomerModalProps> = ({
   customer,
 }) => {
   const isEditMode = !!customer;
+  const savedBalance = Number(customer?.outstandingBalance ?? 0);
   const { theme } = useOrgConfig();
   const [step, setStep] = useState(0);
   const [success, setSuccess] = useState(false);
@@ -102,7 +104,7 @@ const CustomerModal: React.FC<CustomerModalProps> = ({
 
   const updateCustomer = useMutation({
     mutationKey: ["updateCustomer"],
-    mutationFn: ({ id, data }: { id: string; data: CustomerFormValues }) =>
+    mutationFn: ({ id, data }: { id: string; data: UpdateCustomerRequest }) =>
       updateCustomerApi(id, data),
     onSuccess: (response) => {
       successNotification(
@@ -212,8 +214,14 @@ const CustomerModal: React.FC<CustomerModalProps> = ({
       };
 
       if (isEditMode && customer) {
+        // Bills and payments change the due, so send it only if it was edited.
+        const { outstandingBalance, ...changes } = payload;
+        const updates: UpdateCustomerRequest =
+          outstandingBalance === savedBalance
+            ? changes
+            : { ...changes, outstandingBalance };
         updateCustomer.mutate(
-          { id: customer.id, data: payload },
+          { id: customer.id, data: updates },
           {
             onSuccess: (response) => {
               setSavedName(response.data.name);
@@ -236,7 +244,7 @@ const CustomerModal: React.FC<CustomerModalProps> = ({
         });
       }
     },
-    [createCustomer, updateCustomer, onSuccess, isEditMode, customer]
+    [createCustomer, updateCustomer, onSuccess, isEditMode, customer, savedBalance]
   );
 
   const handleFinalSubmit = useCallback(async () => {
@@ -490,13 +498,14 @@ const CustomerModal: React.FC<CustomerModalProps> = ({
                 <CustomInput
                   name="outstandingBalance"
                   control={control}
-                  label="Opening Balance (₹)"
+                  label={isEditMode ? "Current Due (₹)" : "Opening Balance (₹)"}
                   placeholder="0"
                   errors={errors}
                   numbersOnly
                   rules={{
-                    min: { value: 0, message: "Cannot be negative" },
                     validate: (v: any) =>
+                      // A customer in credit has a negative balance: allow it unchanged
+                      (isEditMode && Number(v) === savedBalance) ||
                       v === "" ||
                       v === undefined ||
                       (!isNaN(Number(v)) && Number(v) >= 0) ||
@@ -504,7 +513,9 @@ const CustomerModal: React.FC<CustomerModalProps> = ({
                   }}
                 />
                 <span className="text-[10px] text-slate-400 mt-0.5 ml-0.5">
-                  Leave 0 if customer has no pending dues
+                  {isEditMode
+                    ? "Can only be changed before the first bill or payment"
+                    : "Leave 0 if customer has no pending dues"}
                 </span>
               </div>
               {/* Notes */}

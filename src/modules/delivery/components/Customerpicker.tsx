@@ -3,8 +3,10 @@
 // Step 1 of a new order: WHO is it for?
 //   - nobody chosen  -> a search box (your CustomInput) with the matching customers underneath
 //   - someone chosen -> a compact card with their phone, area and dues, plus a "Change" link
-// For now the list is filtered from dummy customers right here. With the API this one block
-// (the `results` line) becomes a search request - the layout doesn't change.
+// The list comes from GET /customers?search= (debounced, so we don't call the API per keystroke).
+import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Skeleton } from "antd";
 import type { Control, FieldErrors } from "react-hook-form";
 import { useWatch } from "react-hook-form";
 import {
@@ -14,8 +16,19 @@ import {
 } from "react-icons/hi";
 import CustomInput from "../../../components/common/CustomInput";
 import { formatINR, initials } from "../constants/Orderconstants";
-import { DUMMY_CUSTOMERS } from "../constants/Orderdummy";
+import { getCustomersApi } from "../../customers/api/customers.api";
 import type { OrderFormValues, PickerCustomer } from "../types/Orders";
+
+/** The few customer fields this picker reads from GET /customers. */
+interface ApiCustomer {
+  id: string;
+  name: string;
+  phone: string;
+  status?: string;
+  city?: string | null;
+  landmark?: string | null;
+  outstandingBalance?: number | null;
+}
 
 interface Props {
   control: Control<OrderFormValues>;
@@ -46,16 +59,41 @@ const Customerpicker = ({
   // What the person has typed so far (name, phone or area).
   const typed = useWatch({ control, name: "customerSearch" }) ?? "";
   const search = typed.trim();
-  const q = search.toLowerCase();
-  const digits = search.replace(/\s/g, ""); // "98765 43203" still finds 9876543203
 
-  const results = DUMMY_CUSTOMERS.filter(
-    (c) =>
-      !q ||
-      c.name.toLowerCase().includes(q) ||
-      c.phone.includes(digits) ||
-      (c.area ?? "").toLowerCase().includes(q)
-  );
+  // Wait 300 ms after the last key before searching.
+  const [debounced, setDebounced] = useState(search);
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(search), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  // A phone typed with spaces ("98765 43203") still matches.
+  const term = /^[\d\s]+$/.test(debounced) ? debounced.replace(/\s/g, "") : debounced;
+
+  const { data: results = [], isFetching } = useQuery<PickerCustomer[]>({
+    queryKey: ["customer-picker", "delivery", term],
+    enabled: !customer, // no need to search once someone is chosen
+    staleTime: 1000 * 30,
+    queryFn: () =>
+      getCustomersApi({
+        search: term || undefined,
+        limit: 20,
+        sortBy: "name",
+        sortOrder: "asc",
+      }).then((r) =>
+        (r.data?.data ?? [])
+          .filter((c: ApiCustomer) => c.status !== "INACTIVE") // the API refuses inactive ones
+          .map(
+            (c: ApiCustomer): PickerCustomer => ({
+              id: c.id,
+              name: c.name,
+              phone: c.phone,
+              area: c.landmark || c.city || null,
+              outstandingBalance: c.outstandingBalance ?? 0,
+            })
+          )
+      ),
+  });
 
   // ── Chosen: show the card ─────────────────────────────────────────────────────────────────────
   if (customer) {
@@ -136,7 +174,13 @@ const Customerpicker = ({
           error ? "border-red-300" : "border-slate-200"
         }`}
       >
-        {results.length === 0 ? (
+        {isFetching && results.length === 0 ? (
+          <div className="space-y-2 p-1">
+            {[0, 1, 2].map((i) => (
+              <Skeleton.Input key={i} active block style={{ height: 44 }} />
+            ))}
+          </div>
+        ) : results.length === 0 ? (
           <div className="px-3 py-6 text-center">
             <div className="text-sm font-semibold text-slate-700">
               No customer found

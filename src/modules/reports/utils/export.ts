@@ -2,10 +2,11 @@
  * Export utilities.
  * - CSV: native, zero deps
  * - Excel: requires `npm i xlsx` (dynamic import — won't break if missing)
- * - PDF: requires `npm i jspdf jspdf-autotable` (dynamic import — won't break if missing)
+ * - PDF: shared report layout (src/lib/pdf/reportPdf.ts)
  */
 
 import { message } from "antd";
+import { downloadReportPdf, plural, reportSection } from "../../../lib/pdf/reportPdf";
 
 export interface ExportColumn {
   key: string;
@@ -69,56 +70,31 @@ export const exportToExcel = async (payload: ExportPayload) => {
   }
 };
 
-/* ---------- PDF (optional dep) ---------- */
+/* ---------- PDF (shared report layout: src/lib/pdf/reportPdf.ts) ---------- */
 export const exportToPDF = async (payload: ExportPayload) => {
-  try {
-    const jsPDFMod: any = await import(/* @vite-ignore */ "jspdf");
-    const autoTableMod: any = await import(
-      /* @vite-ignore */ "jspdf-autotable"
-    );
-    const jsPDF = jsPDFMod.default || jsPDFMod;
-    const autoTable = autoTableMod.default || autoTableMod.autoTable;
+  const { filename, columns, rows, title, meta } = payload;
+  // A "section" column becomes shaded group headings instead of a repeated cell.
+  const grouped = columns.some((c) => c.key === "section");
+  const shown = grouped ? columns.filter((c) => c.key !== "section") : columns;
 
-    const { filename, columns, rows, title, meta } = payload;
-    const doc = new jsPDF();
-
-    doc.setFontSize(18);
-    doc.setTextColor(15, 23, 42);
-    doc.text(title, 14, 18);
-
-    doc.setFontSize(10);
-    doc.setTextColor(100, 116, 139);
-    let y = 26;
-    if (meta) {
-      meta.forEach((m) => {
-        doc.text(`${m.label}: ${m.value}`, 14, y);
-        y += 5;
-      });
-    }
-    doc.text(`Generated: ${new Date().toLocaleString("en-IN")}`, 14, y);
-
-    autoTable(doc, {
-      head: [columns.map((c) => c.label)],
-      body: rows.map((r) => columns.map((c) => String(r[c.key] ?? ""))),
-      startY: y + 6,
-      theme: "grid",
-      headStyles: {
-        fillColor: [34, 197, 94], // emerald — matches your dashboard
-        textColor: 255,
-        fontStyle: "bold",
-      },
-      styles: { fontSize: 9, cellPadding: 3 },
-      alternateRowStyles: { fillColor: [248, 250, 252] },
-    });
-
-    doc.save(`${filename}.pdf`);
-  } catch (e) {
-    message.info(
-      "PDF export needs `jspdf` & `jspdf-autotable`. Falling back to CSV."
-    );
-    exportToCSV(payload);
-  }
+  await downloadReportPdf({
+    title,
+    documentLabel: "Business report",
+    subtitle: [...(meta ?? []).map((m) => `${m.label}: ${m.value}`), plural(rows.length, "row")].join("  ·  "),
+    sections: [
+      reportSection<Record<string, unknown>>({
+        columns: shown.map((c) => ({ key: c.key, header: c.label, value: (r) => r[c.key] as string })),
+        rows,
+        groupBy: grouped ? (r) => String(r.section ?? "Other") : undefined,
+        groupOrder: "input",
+        groupSummary: (group) => plural(group.length, "row"),
+        emptyText: "Nothing to export for the selected sections.",
+      }),
+    ],
+    fileName: filename,
+  });
 };
+
 
 const triggerDownload = (content: string, filename: string, mime: string) => {
   const blob = new Blob([content], { type: mime });

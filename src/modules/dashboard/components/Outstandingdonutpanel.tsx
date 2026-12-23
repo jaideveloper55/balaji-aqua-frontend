@@ -98,7 +98,13 @@ const Outstandingdonutpanel: React.FC<Props> = ({
           <p className="text-[12px] text-slate-500">Overdue aging breakdown</p>
         </div>
       </div>
-      <div ref={ref} style={{ width: "100%", height: 260 }} />
+      {totalOutstanding > 0 ? (
+        <div ref={ref} style={{ width: "100%", height: 260 }} />
+      ) : (
+        <p className="h-[260px] flex items-center justify-center text-[13px] text-slate-400">
+          Nothing outstanding — every bill is paid.
+        </p>
+      )}
     </div>
   );
 };

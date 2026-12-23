@@ -79,7 +79,8 @@ const Assigndropdown = ({ order, boys, saving, onAssign }: Props) => {
       {current ? (
         <button
           type="button"
-          className="-ml-2 flex items-center gap-2 whitespace-nowrap rounded-lg px-2 py-1 text-sm font-medium text-slate-700 hover:bg-slate-100"
+          title="Change delivery boy"
+          className="flex items-center gap-2 whitespace-nowrap rounded-lg border border-slate-200 bg-white py-1 pl-1 pr-2 text-sm font-medium text-slate-700 transition-colors hover:border-blue-300 hover:bg-blue-50/50"
         >
           <Avatar name={current.name} />
           {current.name}

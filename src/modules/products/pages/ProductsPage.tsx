@@ -24,7 +24,7 @@ import type {
 } from "../types/Product";
 import { PRODUCT_STAT_CONFIG } from "../constants/productConstants";
 import ProductModal, { ProductModalMode } from "../components/ProductModal";
-import AlertBanner from "../components/alerts/AlertBanner";
+import AlertBanner, { type AlertBannerHandle } from "../components/alerts/AlertBanner";
 import CustomTabs from "../../../components/common/CustomTabs";
 import CategoryManager, {
   CategoryManagerHandle,
@@ -321,6 +321,22 @@ const ProductsPage = () => {
     setDismissedAlerts(alerts.map((a) => a.productId));
   }, [alerts]);
 
+  const alertBannerRef = useRef<AlertBannerHandle>(null);
+
+  // Header "Alerts" button: bring back hidden alerts and open the panel.
+  const handleShowAlerts = useCallback(() => {
+    setDismissedAlerts([]);
+    alertBannerRef.current?.open();
+  }, []);
+
+  const handleAlertRestock = useCallback(
+    (productId: string) => {
+      const product = products.find((p) => p.id === productId);
+      if (product) handleEdit(product);
+    },
+    [products, handleEdit]
+  );
+
   const handleAlertClick = useCallback(
     (productId: string) => {
       const product = products.find((p) => p.id === productId);
@@ -377,6 +393,8 @@ const ProductsPage = () => {
           <>
             <Button
               icon={<HiOutlineBell size={15} />}
+              onClick={handleShowAlerts}
+              disabled={alerts.length === 0}
               className="!rounded-xl !h-9"
             >
               Alerts{visibleAlerts.length ? ` (${visibleAlerts.length})` : ""}
@@ -403,10 +421,12 @@ const ProductsPage = () => {
       />
 
       <AlertBanner
+        ref={alertBannerRef}
         alerts={visibleAlerts}
         onDismiss={handleDismissAlert}
         onDismissAll={handleDismissAll}
         onAlertClick={handleAlertClick}
+        onRestock={handleAlertRestock}
       />
 
       {activeTab === "products" && (

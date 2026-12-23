@@ -1,7 +1,7 @@
 import { brandPalettes } from "./brandPalette";
 import {
   AiOutlineHome,
-  AiOutlineBarChart,
+
   AiOutlineTeam,
 } from "react-icons/ai";
 import {
@@ -14,6 +14,7 @@ import {
   BsCup,
   BsCalendarEvent,
   BsShieldLock,
+
 } from "react-icons/bs";
 import type { IconType } from "react-icons";
 import type { MenuKey } from "../modules/uam/types/Uam";
@@ -157,6 +158,7 @@ const waterPlantConfig: OrgConfig = {
     //   group: "Operations",
     //   menuKey: "DELIVERY",
     // },
+
     {
       id: "inventory",
       icon: BsClipboardData,
@@ -173,6 +175,17 @@ const waterPlantConfig: OrgConfig = {
       group: "Finance",
       menuKey: "EXPENSES",
     },
+    // Reports is hidden until it's connected to real data.
+    // {
+    //   id: "reports",
+    //   icon: AiOutlineBarChart,
+    //   label: "Reports",
+    //   href: "/admin/reports",
+    //   group: "Analytics",
+    //   // No REPORTS MenuKey in UAM yet — restrict to Super Admin until
+    //   // the backend adds one and the page is wired to real data.
+    //   roles: ["SUPER_ADMIN"],
+    // },
     {
       id: "uam",
       icon: BsShieldLock,
@@ -186,7 +199,7 @@ const waterPlantConfig: OrgConfig = {
     { href: "/admin/dashboard", icon: AiOutlineHome, label: "Dashboard" },
     { href: "/admin/customers", icon: BsPeopleFill, label: "Customers" },
     { href: "/admin/billing-pos", icon: BsReceipt, label: "Billing & POS" },
-    { href: "/admin/reports", icon: AiOutlineBarChart, label: "Reports" },
+    // { href: "/admin/reports", icon: AiOutlineBarChart, label: "Reports" },
     { href: "/admin/employees", icon: AiOutlineTeam, label: "Employees" },
   ],
 };
@@ -338,6 +351,14 @@ const beverageConfig: OrgConfig = {
       group: "Operations",
       menuKey: "PRODUCT_MANAGEMENT",
     },
+
+    // {
+    //   id: "production",
+    //   icon: BsGraphUp,
+    //   label: "Production Batches",
+    //   href: "/admin/production",
+    //   group: "Operations",
+    // },
     {
       id: "billing-pos",
       icon: BsReceipt,
@@ -362,6 +383,7 @@ const beverageConfig: OrgConfig = {
       group: "Billing",
       menuKey: "INVENTORY",
     },
+
     {
       id: "expenses",
       icon: BsWallet2,
@@ -370,6 +392,7 @@ const beverageConfig: OrgConfig = {
       group: "Finance",
       menuKey: "EXPENSES",
     },
+
     {
       id: "uam",
       icon: BsShieldLock,
@@ -396,11 +419,11 @@ const beverageConfig: OrgConfig = {
       icon: BsReceipt,
       label: "Billing",
     },
-    {
-      href: "/admin/reports",
-      icon: AiOutlineBarChart,
-      label: "Reports",
-    },
+    // {
+    //   href: "/admin/reports",
+    //   icon: AiOutlineBarChart,
+    //   label: "Reports",
+    // },
     {
       href: "/admin/employees",
       icon: AiOutlineTeam,

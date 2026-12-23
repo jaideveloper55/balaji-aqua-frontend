@@ -324,23 +324,25 @@ const Allexpensespanel: React.FC<Props> = ({
           </Tooltip>
 
           {/* Popconfirm prevents accidental deletes */}
-          <Popconfirm
-            title="Delete this expense?"
-            description="This action cannot be undone."
-            onConfirm={() => onDelete?.(r)}
-            okText="Delete"
-            cancelText="Cancel"
-            okButtonProps={{
-              danger: true,
-              loading: isDeleting,
-            }}
-          >
-            <Tooltip title="Delete">
-              <button className="p-2 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600">
-                <HiOutlineTrash size={16} />
-              </button>
-            </Tooltip>
-          </Popconfirm>
+          {onDelete && (
+            <Popconfirm
+              title="Delete this expense?"
+              description="This action cannot be undone."
+              onConfirm={() => onDelete(r)}
+              okText="Delete"
+              cancelText="Cancel"
+              okButtonProps={{
+                danger: true,
+                loading: isDeleting,
+              }}
+            >
+              <Tooltip title="Delete">
+                <button className="p-2 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600">
+                  <HiOutlineTrash size={16} />
+                </button>
+              </Tooltip>
+            </Popconfirm>
+          )}
         </div>
       ),
     },

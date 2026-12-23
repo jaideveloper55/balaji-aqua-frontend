@@ -1,10 +1,14 @@
 import dayjs from "dayjs";
-import { COMPANY_INFO } from "../../billing/constants/Mockdata";
+import {
+  downloadReportPdf,
+  fmtNumber,
+  fmtUnit,
+  plural,
+  reportSection,
+  type Tone,
+} from "../../../lib/pdf/reportPdf";
 import { LowStockRow } from "../api/inventory.api";
 import { StockItem, StockMovement } from "../types/Inventory";
-
-const fmt = (n: number) =>
-  new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(n ?? 0);
 
 const fmtDate = (d?: string | Date | null) =>
   d ? dayjs(d).format("DD MMM YYYY") : "—";
@@ -34,105 +38,53 @@ const downloadCsv = (rows: (string | number)[][], filename: string) => {
   downloadBlob(blob, filename);
 };
 
-const openPrintableReport = (title: string, bodyHtml: string) => {
-  const win = window.open("", "_blank");
-  if (!win) return;
-
-  win.document.write(`
-    <!DOCTYPE html>
-    <html>
-      <head>
-        <meta charset="utf-8" />
-        <title>${title}</title>
-        <style>
-          * { box-sizing: border-box; }
-          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; color: #1e293b; padding: 40px; margin: 0; }
-          .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid #e2e8f0; padding-bottom: 16px; margin-bottom: 24px; }
-          .company-name { font-size: 22px; font-weight: 800; color: #2563eb; margin: 0; }
-          .company-sub { font-size: 13px; color: #64748b; margin: 2px 0 0; }
-          .generated { font-size: 12px; color: #94a3b8; text-align: right; }
-          h1.report-title { font-size: 26px; font-weight: 800; margin: 0 0 4px; }
-          .meta { font-size: 13px; color: #64748b; margin: 0 0 4px; }
-          table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-          thead tr { background: #2563eb; }
-          th { color: #fff; text-align: left; font-size: 12px; font-weight: 700; padding: 10px 14px; text-transform: uppercase; letter-spacing: 0.02em; }
-          td { font-size: 13px; padding: 9px 14px; border-bottom: 1px solid #f1f5f9; }
-          th.center, td.center { text-align: center; }
-          tbody tr:nth-child(even) { background: #f8fafc; }
-          .kpi-row { display: flex; gap: 16px; margin-top: 28px; flex-wrap: wrap; }
-          .kpi-card { flex: 1; min-width: 140px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; }
-          .kpi-label { font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 700; }
-          .kpi-value { font-size: 22px; font-weight: 800; margin-top: 4px; }
-          .badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px; }
-          .badge-green { background: #d1fae5; color: #059669; }
-          .badge-amber { background: #fef3c7; color: #b45309; }
-          .badge-red { background: #fee2e2; color: #dc2626; }
-          @media print { body { padding: 16px; } }
-        </style>
-      </head>
-      <body>
-        <div class="header">
-          <div>
-            <p class="company-name">${COMPANY_INFO.name}</p>
-            <p class="company-sub">${COMPANY_INFO.tagline ?? ""}</p>
-          </div>
-          <div class="generated">Generated: ${dayjs().format(
-            "DD MMM YYYY, h:mm a"
-          )}</div>
-        </div>
-        ${bodyHtml}
-        <script>
-          window.onload = function() { window.focus(); window.print(); };
-        </script>
-      </body>
-    </html>
-  `);
-  win.document.close();
-};
 
 // ─── Stock List ─────────────────────────────────────────────────────────
 
-const stockStatusBadge = (status: string) => {
-  if (status === "OUT_OF_STOCK")
-    return `<span class="badge badge-red">Out of Stock</span>`;
-  if (status === "LOW_STOCK")
-    return `<span class="badge badge-amber">Low Stock</span>`;
-  return `<span class="badge badge-green">In Stock</span>`;
+
+const STOCK_STATUS: Record<string, { label: string; tone: Tone }> = {
+  OUT_OF_STOCK: { label: "Out of stock", tone: "danger" },
+  LOW_STOCK: { label: "Low stock", tone: "warning" },
 };
+const stockStatus = (status: string) => STOCK_STATUS[status] ?? { label: "In stock", tone: "success" as Tone };
 
 export const generateStockListPDF = (items: StockItem[]) => {
-  const rows = items
-    .map(
-      (i) => `
-        <tr>
-          <td><strong>${
-            i.name
-          }</strong><br/><span style="color:#94a3b8;font-size:11px;">${
-        i.sku ?? ""
-      }</span></td>
-          <td>${i.category ?? "—"}</td>
-          <td class="center">${fmt(i.current ?? 0)}</td>
-          <td class="center">${fmt(i.reserved ?? 0)}</td>
-          <td class="center">${fmt(i.available ?? 0)}</td>
-          <td class="center">${i.unit ?? "—"}</td>
-          <td class="center">${fmt(i.reorderLevel ?? 0)}</td>
-          <td class="center">${stockStatusBadge(i.status)}</td>
-        </tr>`
-    )
-    .join("");
+  const out = items.filter((i) => i.status === "OUT_OF_STOCK").length;
+  const low = items.filter((i) => i.status === "LOW_STOCK").length;
+  const categories = new Set(items.map((i) => i.category || "Uncategorised"));
 
-  const body = `
-    <h1 class="report-title">Stock List Report</h1>
-    <p class="meta">${items.length} product${items.length === 1 ? "" : "s"}</p>
-    <table>
-      <thead>
-        <tr><th>Product</th><th>Category</th><th class="center">Current</th><th class="center">Reserved</th><th class="center">Available</th><th class="center">Unit</th><th class="center">Reorder Lvl</th><th class="center">Status</th></tr>
-      </thead>
-      <tbody>${rows}</tbody>
-    </table>
-  `;
-
-  openPrintableReport("Stock List Report", body);
+  return downloadReportPdf({
+    title: "Stock list",
+    documentLabel: "Inventory report",
+    subtitle: `Stock snapshot  ·  ${plural(items.length, "product")} in ${plural(categories.size, "category", "categories")}`,
+    kpis: [
+      { label: "Products", value: fmtNumber(items.length) },
+      { label: "In stock", value: fmtNumber(items.length - out - low), tone: "success" },
+      { label: "Low stock", value: fmtNumber(low), tone: low ? "warning" : undefined },
+      { label: "Out of stock", value: fmtNumber(out), tone: out ? "danger" : undefined },
+      { label: "Reserved units", value: fmtNumber(items.reduce((s, i) => s + (i.reserved ?? 0), 0)) },
+    ],
+    sections: [
+      reportSection<StockItem>({
+        columns: [
+          { key: "product", header: "Product", width: 58, value: (i) => i.name, sub: (i) => i.sku },
+          { key: "category", header: "Category", width: 38, muted: true, value: (i) => i.category || "Uncategorised" },
+          { key: "current", header: "Current", width: 28, value: (i) => fmtNumber(i.current), unit: (i) => fmtUnit(i.unit) },
+          { key: "reserved", header: "Reserved", width: 26, value: (i) => fmtNumber(i.reserved) },
+          {
+            key: "available", header: "Available", width: 28, bold: true,
+            value: (i) => fmtNumber(i.available), unit: (i) => fmtUnit(i.unit),
+            tone: (i) => (i.status === "OUT_OF_STOCK" ? "danger" : i.status === "LOW_STOCK" ? "warning" : "ink"),
+          },
+          { key: "reorder", header: "Reorder level", width: 30, muted: true, value: (i) => fmtNumber(i.reorderLevel) },
+          { key: "status", header: "Status", width: 32, bold: true, value: (i) => stockStatus(i.status).label, tone: (i) => stockStatus(i.status).tone },
+        ],
+        rows: items,
+        emptyText: "No stock items to show.",
+      }),
+    ],
+    fileName: "stock_list",
+  });
 };
 
 export const generateStockListCSV = (items: StockItem[]) => {
@@ -167,48 +119,43 @@ export const generateStockListCSV = (items: StockItem[]) => {
 // ─── Low Stock Alerts ───────────────────────────────────────────────────
 
 export const generateLowStockPDF = (items: LowStockRow[]) => {
-  const criticalCount = items.filter((i) => i.critical).length;
+  const critical = items.filter((i) => i.critical).length;
+  const sorted = [...items].sort((a, b) => Number(b.critical) - Number(a.critical) || b.deficit - a.deficit);
 
-  const rows = items
-    .map(
-      (i) => `
-        <tr>
-          <td><strong>${
-            i.name
-          }</strong><br/><span style="color:#94a3b8;font-size:11px;">${
-        i.sku ?? ""
-      }</span></td>
-          <td>${i.category ?? "—"}</td>
-          <td class="center">${fmt(i.current ?? 0)}</td>
-          <td class="center">${fmt(i.reorderLevel ?? 0)}</td>
-          <td class="center">${fmt(i.deficit ?? 0)}</td>
-          <td class="center">${
-            i.critical
-              ? `<span class="badge badge-red">Critical</span>`
-              : `<span class="badge badge-amber">Low</span>`
-          }</td>
-        </tr>`
-    )
-    .join("");
-
-  const body = `
-    <h1 class="report-title">Low Stock Alerts</h1>
-    <p class="meta">${items.length} item${
-    items.length === 1 ? "" : "s"
-  } need attention</p>
-    <table>
-      <thead><tr><th>Product</th><th>Category</th><th class="center">Current</th><th class="center">Reorder Lvl</th><th class="center">Deficit</th><th class="center">Severity</th></tr></thead>
-      <tbody>${rows}</tbody>
-    </table>
-    <div class="kpi-row">
-      <div class="kpi-card"><div class="kpi-label">Total Alerts</div><div class="kpi-value">${
-        items.length
-      }</div></div>
-      <div class="kpi-card"><div class="kpi-label">Critical</div><div class="kpi-value" style="color:#dc2626;">${criticalCount}</div></div>
-    </div>
-  `;
-
-  openPrintableReport("Low Stock Alerts", body);
+  return downloadReportPdf({
+    title: "Low stock alerts",
+    documentLabel: "Inventory report",
+    subtitle: `${plural(items.length, "item")} below reorder level  ·  most urgent first`,
+    kpis: [
+      { label: "Total alerts", value: fmtNumber(items.length), tone: items.length ? "warning" : undefined },
+      { label: "Critical", value: fmtNumber(critical), tone: critical ? "danger" : undefined },
+      { label: "Low", value: fmtNumber(items.length - critical), tone: items.length - critical ? "warning" : undefined },
+      { label: "Units to reorder", value: fmtNumber(items.reduce((s, i) => s + (i.deficit ?? 0), 0)) },
+    ],
+    sections: [
+      reportSection<LowStockRow>({
+        columns: [
+          { key: "product", header: "Product", width: 62, value: (i) => i.name, sub: (i) => i.sku },
+          { key: "category", header: "Category", width: 42, muted: true, value: (i) => i.category || "Uncategorised" },
+          {
+            key: "current", header: "Current", width: 30, bold: true,
+            value: (i) => fmtNumber(i.current), unit: (i) => fmtUnit(i.unit),
+            tone: (i) => (i.critical ? "danger" : "warning"),
+          },
+          { key: "reorder", header: "Reorder level", width: 32, muted: true, value: (i) => fmtNumber(i.reorderLevel) },
+          { key: "deficit", header: "Short by", width: 30, bold: true, value: (i) => fmtNumber(i.deficit), unit: (i) => fmtUnit(i.unit) },
+          {
+            key: "severity", header: "Severity", width: 30, bold: true,
+            value: (i) => (i.critical ? "Critical" : "Low"),
+            tone: (i) => (i.critical ? "danger" : "warning"),
+          },
+        ],
+        rows: sorted,
+        emptyText: "No low stock alerts. Everything is above its reorder level.",
+      }),
+    ],
+    fileName: "low_stock_alerts",
+  });
 };
 
 export const generateLowStockCSV = (items: LowStockRow[]) => {
@@ -238,57 +185,56 @@ export const generateLowStockCSV = (items: LowStockRow[]) => {
 
 // ─── Movement History ───────────────────────────────────────────────────
 
-const movementTypeBadge = (type: string) => {
-  if (type === "STOCK_IN")
-    return `<span class="badge badge-green">Stock In</span>`;
-  if (type === "STOCK_OUT")
-    return `<span class="badge badge-red">Stock Out</span>`;
-  return `<span class="badge badge-amber">Adjustment</span>`;
+
+const MOVEMENT_TYPE: Record<StockMovement["type"], { label: string; tone: Tone; sign: string }> = {
+  STOCK_IN: { label: "Stock in", tone: "success", sign: "+" },
+  STOCK_OUT: { label: "Stock out", tone: "danger", sign: "-" },
+  ADJUSTMENT: { label: "Adjustment", tone: "warning", sign: "" },
 };
+const movementType = (type: string) =>
+  MOVEMENT_TYPE[type as StockMovement["type"]] ?? { label: type, tone: "neutral" as Tone, sign: "" };
 
 export const generateMovementsPDF = (
   movements: StockMovement[],
   from?: string,
   to?: string
 ) => {
-  const period =
-    from && to
-      ? `Period: ${fmtDate(from)} – ${fmtDate(to)}`
-      : "Period: All time";
+  const qtyOf = (type: StockMovement["type"]) =>
+    movements.filter((m) => m.type === type).reduce((s, m) => s + Math.abs(m.quantity ?? 0), 0);
+  const period = from && to ? `${fmtDate(from)} to ${fmtDate(to)}` : "All time";
 
-  const rows = movements
-    .map(
-      (m) => `
-        <tr>
-          <td>${fmtDate(m.date)}</td>
-          <td><strong>${
-            m.product?.name ?? "—"
-          }</strong><br/><span style="color:#94a3b8;font-size:11px;">${
-        m.product?.sku ?? ""
-      }</span></td>
-          <td class="center">${movementTypeBadge(m.type)}</td>
-          <td class="center">${fmt(m.quantity ?? 0)}</td>
-          <td class="center">${fmt(m.balance ?? 0)}</td>
-          <td>${m.source ?? "—"}</td>
-          <td>${m.referenceId ?? "—"}</td>
-          <td>${m.remarks ?? "—"}</td>
-        </tr>`
-    )
-    .join("");
-
-  const body = `
-    <h1 class="report-title">Stock Movement History</h1>
-    <p class="meta">${movements.length} movement${
-    movements.length === 1 ? "" : "s"
-  }</p>
-    <p class="meta">${period}</p>
-    <table>
-      <thead><tr><th>Date</th><th>Product</th><th class="center">Type</th><th class="center">Qty</th><th class="center">Balance</th><th>Source</th><th>Reference</th><th>Remarks</th></tr></thead>
-      <tbody>${rows}</tbody>
-    </table>
-  `;
-
-  openPrintableReport("Stock Movement History", body);
+  return downloadReportPdf({
+    title: "Stock movement history",
+    documentLabel: "Inventory report",
+    subtitle: `Period: ${period}  ·  ${plural(movements.length, "movement")}`,
+    kpis: [
+      { label: "Movements", value: fmtNumber(movements.length) },
+      { label: "Units in", value: fmtNumber(qtyOf("STOCK_IN")), tone: "success" },
+      { label: "Units out", value: fmtNumber(qtyOf("STOCK_OUT")), tone: "danger" },
+      { label: "Adjustments", value: fmtNumber(movements.filter((m) => m.type === "ADJUSTMENT").length) },
+    ],
+    sections: [
+      reportSection<StockMovement>({
+        columns: [
+          { key: "date", header: "Date", width: 30, value: (m) => fmtDate(m.date), sub: (m) => (m.date ? dayjs(m.date).format("h:mm a") : "") },
+          { key: "product", header: "Product", width: 54, align: "left", value: (m) => m.product?.name, sub: (m) => m.product?.sku },
+          { key: "type", header: "Type", width: 28, bold: true, value: (m) => movementType(m.type).label, tone: (m) => movementType(m.type).tone },
+          {
+            key: "qty", header: "Qty", width: 22, bold: true,
+            value: (m) => `${movementType(m.type).sign}${fmtNumber(Math.abs(m.quantity ?? 0))}`,
+            tone: (m) => movementType(m.type).tone,
+          },
+          { key: "balance", header: "Balance", width: 24, value: (m) => fmtNumber(m.balance) },
+          { key: "source", header: "Source", width: 30, muted: true, value: (m) => m.source },
+          { key: "ref", header: "Reference", width: 32, muted: true, value: (m) => m.referenceId },
+          { key: "remarks", header: "Remarks", width: 45, align: "left", muted: true, value: (m) => m.remarks },
+        ],
+        rows: movements,
+        emptyText: "No stock movements in this period.",
+      }),
+    ],
+    fileName: "stock_movements",
+  });
 };
 
 export const generateMovementsCSV = (movements: StockMovement[]) => {

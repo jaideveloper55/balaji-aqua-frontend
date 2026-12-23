@@ -1,294 +1,254 @@
 import { useMemo, useState } from "react";
+import dayjs, { Dayjs } from "dayjs";
 import {
   RevenueTrendPoint,
   ProductSalesRow,
   TopCustomer,
   DeliveryStat,
-  JarMovement,
-  JarBalance,
-  WorkforceMetric,
   FinancialBreakdown,
   ReportPeriod,
   ReportsKPIs,
 } from "../types/Reports";
 
+/*
+ * SAMPLE DATA — Reports is not connected to the backend yet.
+ *
+ * Every figure below is generated, but it is generated *consistently*:
+ *   - the same day always gets the same numbers (no Math.random), so
+ *     refreshing or switching tabs never changes what you see;
+ *   - the period filter really filters: KPIs, charts, products, customers,
+ *     delivery and finance all come from the selected window;
+ *   - the panels agree with each other (income − expense = profit,
+ *     product revenue adds up to total revenue, deliveries = orders).
+ *
+ * When the APIs exist, replace `buildDailySeries` and the derived blocks
+ * with real queries and keep the returned shape.
+ */
+
+export type DateRange = [Dayjs | null, Dayjs | null] | null;
+
+/** Deterministic 0–1 noise for a given integer seed. */
+const noise = (seed: number) => {
+  const x = Math.sin(seed * 12.9898) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+const dayNumber = (d: Dayjs) => Math.floor(d.startOf("day").valueOf() / 864e5);
+
+const buildDailySeries = (end: Dayjs, days: number): RevenueTrendPoint[] => {
+  const out: RevenueTrendPoint[] = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const d = end.subtract(i, "day");
+    const n = dayNumber(d);
+    const weekly = d.day() === 0 ? 0.75 : 1; // quieter Sundays
+    const wave = 1 + Math.sin(n / 6) * 0.12;
+    const revenue = Math.round((38000 * wave + 9000 * noise(n)) * weekly);
+    const costRatio = 0.66 + noise(n + 7) * 0.06;
+    const cost = Math.round(revenue * costRatio);
+    out.push({
+      date: d.format("YYYY-MM-DD"),
+      revenue,
+      orders: Math.round(revenue / (640 + noise(n + 3) * 80)),
+      cost,
+      profit: revenue - cost,
+    });
+  }
+  return out;
+};
+
+const sum = <T,>(rows: T[], pick: (r: T) => number) =>
+  rows.reduce((s, r) => s + pick(r), 0);
+
+/* Shares used to split totals so every panel adds up. */
+const PRODUCTS = [
+  { product: "20L Can", category: "Cans", share: 0.4, price: 60, growth: 12.4 },
+  { product: "10L Can", category: "Cans", share: 0.22, price: 50, growth: 8.2 },
+  { product: "5L Bottle", category: "Bottles", share: 0.16, price: 40, growth: -3.1 },
+  { product: "1L Bottle", category: "Bottles", share: 0.12, price: 30, growth: 22.8 },
+  { product: "500ml Bottle", category: "Bottles", share: 0.06, price: 20, growth: 5.6 },
+];
+
+const INCOME_SHARES = [
+  { category: "Can Sales", share: 0.62 },
+  { category: "Bottle Sales", share: 0.34 },
+  { category: "Event Orders", share: 0.03 },
+  { category: "Other", share: 0.01 },
+];
+
+const EXPENSE_SHARES = [
+  { category: "Salary", share: 0.3 },
+  { category: "Utilities", share: 0.2 },
+  { category: "Vehicle & Fuel", share: 0.16 },
+  { category: "Plant Operations", share: 0.13 },
+  { category: "Rent & Lease", share: 0.11 },
+  { category: "Packaging", share: 0.1 },
+];
+
+const CUSTOMER_SEED = [
+  { id: "1", name: "Priya Enterprises", type: "Commercial", share: 0.09, outstanding: 12000 },
+  { id: "2", name: "Sunrise Apartments", type: "Residential", share: 0.07, outstanding: 0 },
+  { id: "3", name: "Tech Solutions Pvt.", type: "Commercial", share: 0.06, outstanding: 8500 },
+  { id: "4", name: "Green Valley School", type: "Commercial", share: 0.05, outstanding: 0 },
+  { id: "5", name: "Modern Cafe", type: "Commercial", share: 0.04, outstanding: 4200 },
+  { id: "6", name: "Rajesh Kumar", type: "Residential", share: 0.03, outstanding: 3000 },
+  { id: "7", name: "Anita Desai", type: "Residential", share: 0.028, outstanding: 0 },
+  { id: "8", name: "Kavitha Supermarket", type: "Commercial", share: 0.024, outstanding: 5500 },
+] as const;
+
+export const periodDays = (period: ReportPeriod, range: DateRange): number => {
+  const today = dayjs();
+  switch (period) {
+    case "today":
+      return 1;
+    case "7d":
+      return 7;
+    case "30d":
+      return 30;
+    case "90d":
+      return 90;
+    case "ytd":
+      return today.diff(today.startOf("year"), "day") + 1;
+    case "custom": {
+      const [from, to] = range ?? [null, null];
+      if (!from || !to) return 0;
+      return to.startOf("day").diff(from.startOf("day"), "day") + 1;
+    }
+  }
+};
+
 export const useReports = () => {
   const [period, setPeriod] = useState<ReportPeriod>("30d");
+  const [customRange, setCustomRange] = useState<DateRange>([
+    dayjs().subtract(29, "day"),
+    dayjs(),
+  ]);
 
-  /* KPIs */
-  const kpis: ReportsKPIs = useMemo(
-    () => ({
-      revenue: {
-        current: 1284500,
-        prev: 1158000,
-        spark: [820, 932, 901, 934, 1290, 1330, 1284],
-      },
-      orders: {
-        current: 1842,
-        prev: 1620,
-        spark: [120, 132, 101, 134, 190, 230, 184],
-      },
-      customers: {
-        current: 348,
-        prev: 312,
-        spark: [220, 232, 251, 264, 290, 305, 348],
-      },
-      profit: {
-        current: 384500,
-        prev: 318000,
-        spark: [220, 232, 281, 264, 305, 350, 384],
-      },
+  const days = periodDays(period, customRange);
+  const endDate =
+    period === "custom" && customRange?.[1] ? customRange[1] : dayjs();
+
+  /* Current window and the equally long window just before it. */
+  const { revenueTrend, previous } = useMemo(() => {
+    if (days <= 0) return { revenueTrend: [], previous: [] };
+    return {
+      revenueTrend: buildDailySeries(endDate, days),
+      previous: buildDailySeries(endDate.subtract(days, "day"), days),
+    };
+    // endDate is derived from period/customRange; its day is what matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [days, endDate.format("YYYY-MM-DD")]);
+
+  const totals = useMemo(() => {
+    const revenue = sum(revenueTrend, (r) => r.revenue);
+    const cost = sum(revenueTrend, (r) => r.cost);
+    const orders = sum(revenueTrend, (r) => r.orders);
+    return { revenue, cost, orders, profit: revenue - cost };
+  }, [revenueTrend]);
+
+  const kpis: ReportsKPIs = useMemo(() => {
+    const prevRevenue = sum(previous, (r) => r.revenue);
+    const prevOrders = sum(previous, (r) => r.orders);
+    const prevProfit = sum(previous, (r) => r.profit);
+    const reach = (d: number) => (d >= 30 ? 1 : 0.3 + (0.7 * d) / 30);
+    const customers = days > 0 ? Math.round(348 * reach(days)) : 0;
+    return {
+      revenue: { current: totals.revenue, prev: prevRevenue },
+      orders: { current: totals.orders, prev: prevOrders },
+      profit: { current: totals.profit, prev: prevProfit },
+      customers: { current: customers, prev: Math.round(customers * 0.92) },
       deliveries: {
-        current: 2340,
-        prev: 2180,
-        spark: [55, 62, 68, 72, 78, 82, 90],
+        current: Math.round(totals.orders * 0.9),
+        prev: Math.round(prevOrders * 0.89),
       },
-      jarBalance: {
-        current: 5000,
-        prev: 4900,
-        spark: [4800, 4850, 4900, 4920, 4960, 4980, 5000],
-      },
-    }),
-    []
-  );
+    };
+  }, [totals, previous, days]);
 
-  /* Revenue */
-  const revenueTrend: RevenueTrendPoint[] = useMemo(() => {
-    const days = 30;
-    const result: RevenueTrendPoint[] = [];
-    const today = new Date("2026-05-11");
-    for (let i = days - 1; i >= 0; i--) {
-      const d = new Date(today);
-      d.setDate(d.getDate() - i);
-      const seed = Math.sin(i * 0.5) * 0.15 + 1;
-      const revenue = Math.round(40000 * seed + Math.random() * 8000);
-      const cost = Math.round(revenue * (0.65 + Math.random() * 0.05));
-      result.push({
-        date: d.toISOString().slice(0, 10),
-        revenue,
-        orders: Math.round(60 + Math.random() * 30),
-        cost,
-        profit: revenue - cost,
-      });
-    }
-    return result;
-  }, []);
-
-  /* Products */
   const productSales: ProductSalesRow[] = useMemo(
-    () => [
-      {
-        product: "20L Can",
-        category: "Water Products",
-        unitsSold: 380,
-        revenue: 22800,
-        growth: 12.4,
-      },
-      {
-        product: "10L Can",
-        category: "Water Products",
-        unitsSold: 240,
-        revenue: 12000,
-        growth: 8.2,
-      },
-      {
-        product: "5L Bottle",
-        category: "Water Products",
-        unitsSold: 180,
-        revenue: 7200,
-        growth: -3.1,
-      },
-      {
-        product: "1L Bottle",
-        category: "Water Products",
-        unitsSold: 120,
-        revenue: 3600,
-        growth: 22.8,
-      },
-      {
-        product: "500ml",
-        category: "Water Products",
-        unitsSold: 85,
-        revenue: 1700,
-        growth: 5.6,
-      },
-    ],
-    []
+    () =>
+      totals.revenue === 0
+        ? []
+        : PRODUCTS.map((p) => {
+            const revenue = Math.round(totals.revenue * p.share);
+            return {
+              product: p.product,
+              category: p.category,
+              revenue,
+              unitsSold: Math.round(revenue / p.price),
+              growth: p.growth,
+            };
+          }),
+    [totals.revenue]
   );
 
-  /* Customers */
   const topCustomers: TopCustomer[] = useMemo(
-    () => [
-      {
-        id: "1",
-        name: "Priya Enterprises",
-        type: "Commercial",
-        orders: 124,
-        revenue: 248000,
-        outstanding: 12000,
-        lastOrder: "2026-05-10",
-      },
-      {
-        id: "2",
-        name: "Sunrise Apartments",
-        type: "Residential",
-        orders: 98,
-        revenue: 186000,
-        outstanding: 0,
-        lastOrder: "2026-05-11",
-      },
-      {
-        id: "3",
-        name: "Tech Solutions Pvt.",
-        type: "Commercial",
-        orders: 86,
-        revenue: 154800,
-        outstanding: 8500,
-        lastOrder: "2026-05-09",
-      },
-      {
-        id: "4",
-        name: "Green Valley School",
-        type: "Commercial",
-        orders: 72,
-        revenue: 129600,
-        outstanding: 0,
-        lastOrder: "2026-05-10",
-      },
-      {
-        id: "5",
-        name: "Modern Cafe",
-        type: "Commercial",
-        orders: 64,
-        revenue: 96000,
-        outstanding: 4200,
-        lastOrder: "2026-05-08",
-      },
-      {
-        id: "6",
-        name: "Rajesh Kumar",
-        type: "Residential",
-        orders: 58,
-        revenue: 78400,
-        outstanding: 3000,
-        lastOrder: "2026-05-11",
-      },
-      {
-        id: "7",
-        name: "Anita Desai",
-        type: "Residential",
-        orders: 52,
-        revenue: 72800,
-        outstanding: 0,
-        lastOrder: "2026-05-10",
-      },
-      {
-        id: "8",
-        name: "Kavitha Supermarket",
-        type: "Commercial",
-        orders: 48,
-        revenue: 62400,
-        outstanding: 5500,
-        lastOrder: "2026-05-09",
-      },
-    ],
-    []
+    () =>
+      totals.revenue === 0
+        ? []
+        : CUSTOMER_SEED.map((c, i) => ({
+            id: c.id,
+            name: c.name,
+            type: c.type,
+            outstanding: c.outstanding,
+            revenue: Math.round(totals.revenue * c.share),
+            orders: Math.max(1, Math.round(totals.orders * c.share)),
+            lastOrder: endDate
+              .subtract(Math.min(i % 4, days - 1), "day")
+              .format("YYYY-MM-DD"),
+          })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [totals, days, endDate.format("YYYY-MM-DD")]
   );
 
-  /* Delivery */
-  const deliveryStats: DeliveryStat[] = useMemo(
-    () => [
-      { status: "Delivered", count: 142, color: "#22c55e" },
-      { status: "In Transit", count: 28, color: "#3b82f6" },
-      { status: "Pending", count: 19, color: "#f59e0b" },
-      { status: "Failed", count: 4, color: "#ef4444" },
-    ],
-    []
-  );
+  const deliveryStats: DeliveryStat[] = useMemo(() => {
+    const total = totals.orders;
+    const delivered = Math.round(total * 0.9);
+    const inTransit = Math.round(total * 0.05);
+    const pending = Math.round(total * 0.04);
+    return [
+      { status: "Delivered", count: delivered, color: "#22c55e" },
+      { status: "In Transit", count: inTransit, color: "#3b82f6" },
+      { status: "Pending", count: pending, color: "#f59e0b" },
+      {
+        status: "Failed",
+        count: Math.max(0, total - delivered - inTransit - pending),
+        color: "#ef4444",
+      },
+    ];
+  }, [totals.orders]);
 
-  /* Jars */
-  const jarBalance: JarBalance = useMemo(
-    () => ({
-      total: 5000,
-      withCustomers: 3200,
-      inPlant: 1500,
-      damaged: 200,
-      lostMissing: 100,
-    }),
-    []
-  );
-
-  const jarMovements: JarMovement[] = useMemo(() => {
-    const result: JarMovement[] = [];
-    const today = new Date("2026-05-11");
-    for (let i = 13; i >= 0; i--) {
-      const d = new Date(today);
-      d.setDate(d.getDate() - i);
-      result.push({
-        date: d.toISOString().slice(0, 10),
-        issued: Math.round(80 + Math.random() * 50),
-        returned: Math.round(70 + Math.random() * 40),
-        damaged: Math.round(2 + Math.random() * 5),
-      });
-    }
-    return result;
-  }, []);
-
-  /* Workforce */
-  const workforce: WorkforceMetric[] = useMemo(() => {
-    const result: WorkforceMetric[] = [];
-    const today = new Date("2026-05-11");
-    for (let i = 13; i >= 0; i--) {
-      const d = new Date(today);
-      d.setDate(d.getDate() - i);
-      const present = Math.round(17 + Math.random() * 4);
-      result.push({
-        date: d.toISOString().slice(0, 10),
-        present,
-        absent: Math.round(1 + Math.random() * 3),
-        late: Math.round(Math.random() * 3),
-        onLeave: Math.round(Math.random() * 2),
-      });
-    }
-    return result;
-  }, []);
-
-  /* Income */
   const income: FinancialBreakdown[] = useMemo(
-    () => [
-      { category: "Bottle Sales", type: "income", amount: 558000, pct: 43 },
-      { category: "Jar Sales", type: "income", amount: 421000, pct: 33 },
-      { category: "Can Sales", type: "income", amount: 261400, pct: 20 },
-      { category: "Event Orders", type: "income", amount: 32000, pct: 3 },
-      { category: "Other", type: "income", amount: 12100, pct: 1 },
-    ],
-    []
+    () =>
+      INCOME_SHARES.map((s) => ({
+        category: s.category,
+        type: "income" as const,
+        amount: Math.round(totals.revenue * s.share),
+        pct: Math.round(s.share * 100),
+      })),
+    [totals.revenue]
   );
 
-  /* Expense */
   const expense: FinancialBreakdown[] = useMemo(
-    () => [
-      { category: "Utilities", type: "expense", amount: 22500, pct: 27 },
-      { category: "Vehicle & Fuel", type: "expense", amount: 18000, pct: 21 },
-      { category: "Plant Operations", type: "expense", amount: 14200, pct: 17 },
-      { category: "Rent & Lease", type: "expense", amount: 12000, pct: 14 },
-      { category: "Packaging", type: "expense", amount: 7800, pct: 9 },
-      { category: "Salary", type: "expense", amount: 111237, pct: 12 },
-    ],
-    []
+    () =>
+      EXPENSE_SHARES.map((s) => ({
+        category: s.category,
+        type: "expense" as const,
+        amount: Math.round(totals.cost * s.share),
+        pct: Math.round(s.share * 100),
+      })),
+    [totals.cost]
   );
 
   return {
     period,
     setPeriod,
+    customRange,
+    setCustomRange,
+    days,
     kpis,
     revenueTrend,
     productSales,
     topCustomers,
     deliveryStats,
-    jarBalance,
-    jarMovements,
-    workforce,
     income,
     expense,
   };

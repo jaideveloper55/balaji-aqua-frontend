@@ -15,6 +15,7 @@ import {
 import { Button, Spin } from "antd";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { useAuthStore } from "../../../store/auth.store";
 import ExpenseStatCards from "../components/Expensestatcards";
 import CustomTabs from "../../../components/common/CustomTabs";
 import CustomPageHeader from "../../../components/common/CustomPageHeader";
@@ -68,6 +69,8 @@ const TABS = [
 
 const ExpensesPage = () => {
   const queryClient = useQueryClient();
+  // The API lets only admins delete, so staff don't get the button.
+  const canDelete = useAuthStore((s) => s.user?.role !== "STAFF");
 
   const [activeTab, setActiveTab] = useState("overview");
   const [formOpen, setFormOpen] = useState(false);
@@ -151,7 +154,7 @@ const ExpensesPage = () => {
     onError: (err: any) => {
       errorNotification(
         "Failed to Add Expense",
-        err?.response?.data?.message ?? "Please check all required fields"
+        err?.message ?? "Please check all required fields"
       );
     },
   });
@@ -170,7 +173,7 @@ const ExpensesPage = () => {
     onError: (err: any) => {
       errorNotification(
         "Update Failed",
-        err?.response?.data?.message ?? "Could not update expense"
+        err?.message ?? "Could not update expense"
       );
     },
   });
@@ -186,7 +189,7 @@ const ExpensesPage = () => {
     onError: (err: any) => {
       errorNotification(
         "Delete Failed",
-        err?.response?.data?.message ?? "Could not delete expense"
+        err?.message ?? "Could not delete expense"
       );
     },
   });
@@ -389,7 +392,7 @@ const ExpensesPage = () => {
               onView={handleView}
               onEdit={handleEdit}
               onRefresh={handleRefresh}
-              onDelete={handleDelete}
+              onDelete={canDelete ? handleDelete : undefined}
               isDeleting={deleteExpenseMutation.isPending}
               search={expenseSearch}
               onSearchChange={(val: string) => {

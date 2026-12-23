@@ -1,14 +1,17 @@
 import React from "react";
-import { Table, Tooltip, Dropdown, Avatar } from "antd";
+import { Table, Tooltip, Dropdown } from "antd";
 import type { ColumnsType } from "antd/es/table";
+import type { MenuProps } from "antd";
 import {
   HiOutlineDotsVertical,
-  HiOutlinePencilAlt,
-  HiOutlineEye,
+  HiOutlineCheckCircle,
+  HiOutlineXCircle,
+  HiOutlineFlag,
   HiOutlineTrash,
-  HiOutlineClipboardCheck,
+  HiOutlineSearch,
 } from "react-icons/hi";
 import { TbBuildingFactory2 } from "react-icons/tb";
+import CustomEmpty from "../../../components/common/CustomEmpty";
 import {
   ProductionBatch,
   ProductionStatus,
@@ -24,37 +27,50 @@ import {
 interface Props {
   data: ProductionBatch[];
   loading?: boolean;
-  onView?: (batch: ProductionBatch) => void;
-  onEdit?: (batch: ProductionBatch) => void;
+  /** Shorter table for the Overview tab. */
+  compact?: boolean;
+  onComplete?: (batch: ProductionBatch) => void;
+  onQuality?: (batch: ProductionBatch, result: "pass" | "fail") => void;
   onDelete?: (batch: ProductionBatch) => void;
-  onQC?: (batch: ProductionBatch) => void;
+  onClearFilters?: () => void;
 }
+
+const Pill: React.FC<{ bg: string; color: string; dot?: string; pulse?: boolean; children: React.ReactNode }> = ({
+  bg,
+  color,
+  dot,
+  pulse,
+  children,
+}) => (
+  <span
+    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap"
+    style={{ background: bg, color }}
+  >
+    {dot && (
+      <span
+        className={`w-1.5 h-1.5 rounded-full ${pulse ? "animate-pulse" : ""}`}
+        style={{ background: dot }}
+      />
+    )}
+    {children}
+  </span>
+);
 
 const StatusPill: React.FC<{ status: ProductionStatus }> = ({ status }) => {
   const s = STATUS_COLORS[status];
   return (
-    <span
-      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold"
-      style={{ background: s.bg, color: s.color }}
-    >
-      <span
-        className="w-1.5 h-1.5 rounded-full animate-pulse"
-        style={{ background: s.dot }}
-      />
+    <Pill bg={s.bg} color={s.color} dot={s.dot} pulse={status === "in_progress"}>
       {s.label}
-    </span>
+    </Pill>
   );
 };
 
 const QualityPill: React.FC<{ q: QualityResult }> = ({ q }) => {
   const s = QUALITY_COLORS[q];
   return (
-    <span
-      className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold"
-      style={{ background: s.bg, color: s.color }}
-    >
+    <Pill bg={s.bg} color={s.color}>
       {s.label}
-    </span>
+    </Pill>
   );
 };
 
@@ -62,7 +78,7 @@ const ShiftPill: React.FC<{ shift: ProductionShift }> = ({ shift }) => {
   const s = SHIFT_BADGE[shift];
   return (
     <span
-      className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold uppercase tracking-wide"
+      className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide"
       style={{ background: s.bg, color: s.color }}
     >
       {s.label}
@@ -70,31 +86,74 @@ const ShiftPill: React.FC<{ shift: ProductionShift }> = ({ shift }) => {
   );
 };
 
+const initials = (name: string) =>
+  name
+    .split(" ")
+    .map((p) => p[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
 const ProductionBatchTable: React.FC<Props> = ({
   data,
   loading,
-  onView,
-  onEdit,
+  compact = false,
+  onComplete,
+  onQuality,
   onDelete,
-  onQC,
+  onClearFilters,
 }) => {
+  const menuFor = (row: ProductionBatch): MenuProps["items"] => {
+    const items: MenuProps["items"] = [];
+    if (row.status === "in_progress")
+      items.push({
+        key: "complete",
+        label: "Mark as completed",
+        icon: <HiOutlineFlag />,
+        onClick: () => onComplete?.(row),
+      });
+    if (row.quality === "pending" && row.status === "completed")
+      items.push(
+        {
+          key: "pass",
+          label: "Quality passed",
+          icon: <HiOutlineCheckCircle className="text-emerald-600" />,
+          onClick: () => onQuality?.(row, "pass"),
+        },
+        {
+          key: "fail",
+          label: "Quality failed",
+          icon: <HiOutlineXCircle className="text-red-600" />,
+          onClick: () => onQuality?.(row, "fail"),
+        },
+      );
+    if (items.length) items.push({ type: "divider" });
+    items.push({
+      key: "delete",
+      label: "Delete batch",
+      icon: <HiOutlineTrash />,
+      danger: true,
+      onClick: () => onDelete?.(row),
+    });
+    return items;
+  };
+
   const columns: ColumnsType<ProductionBatch> = [
     {
       title: "Batch",
-      dataIndex: "batchNo",
       key: "batchNo",
-      fixed: "left",
       width: 220,
+      align: "center",
       render: (_, row) => (
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center text-white shadow-sm shrink-0">
+        <div className="inline-flex items-center gap-3 text-left">
+          <div className="w-9 h-9 rounded-xl bg-[var(--brand-soft)] text-[color:var(--brand-primary)] flex items-center justify-center shrink-0">
             <TbBuildingFactory2 size={18} />
           </div>
           <div className="min-w-0">
-            <p className="font-semibold text-slate-800 text-sm truncate">
+            <p className="font-semibold text-slate-800 text-[13px] whitespace-nowrap">
               {row.batchNo}
             </p>
-            <p className="text-xs text-slate-500 truncate">{row.product}</p>
+            <p className="text-xs text-slate-500">{row.product}</p>
           </div>
         </div>
       ),
@@ -102,74 +161,76 @@ const ProductionBatchTable: React.FC<Props> = ({
     {
       title: "Date / Shift",
       key: "date",
-      width: 160,
+      width: 140,
+      align: "center",
+      sorter: (a, b) => a.date.localeCompare(b.date),
       render: (_, row) => (
-        <div>
-          <p className="text-sm font-medium text-slate-700">
+        <div className="flex flex-col items-center gap-1">
+          <span className="text-[13px] font-medium text-slate-700 whitespace-nowrap">
             {new Date(row.date).toLocaleDateString("en-IN", {
               day: "2-digit",
               month: "short",
               year: "numeric",
             })}
-          </p>
-          <div className="mt-1">
-            <ShiftPill shift={row.shift} />
-          </div>
+          </span>
+          <ShiftPill shift={row.shift} />
         </div>
       ),
     },
     {
-      title: "Target → Produced",
+      title: "Produced / Target",
       key: "production",
-      width: 200,
+      width: 180,
+      align: "center",
       render: (_, row) => {
-        const pct = Math.round((row.producedUnits / row.targetUnits) * 100);
+        const pct = row.targetUnits > 0 ? Math.round((row.producedUnits / row.targetUnits) * 100) : 0;
+        const color = pct >= 100 ? "#10B981" : pct >= 80 ? "#0EA5E9" : "#F59E0B";
         return (
-          <div className="min-w-[160px]">
-            <div className="flex items-baseline justify-between mb-1">
-              <span className="text-sm font-semibold text-slate-800 tabular-nums">
-                {row.producedUnits.toLocaleString()}
-              </span>
-              <span className="text-xs text-slate-400 tabular-nums">
-                / {row.targetUnits.toLocaleString()}
-              </span>
+          <Tooltip title={`${pct}% of target`}>
+            <div className="w-36 mx-auto">
+              <p className="text-[13px] tabular-nums mb-1">
+                <span className="font-bold text-slate-800">
+                  {row.producedUnits.toLocaleString("en-IN")}
+                </span>
+                <span className="text-slate-400">
+                  {" "}/ {row.targetUnits.toLocaleString("en-IN")}
+                </span>
+              </p>
+              <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div
+                  className="h-full rounded-full"
+                  style={{ width: `${Math.min(pct, 100)}%`, background: color }}
+                />
+              </div>
             </div>
-            <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-              <div
-                className="h-full rounded-full transition-all"
-                style={{
-                  width: `${Math.min(pct, 100)}%`,
-                  background:
-                    pct >= 100 ? "#10B981" : pct >= 80 ? "#0EA5E9" : "#F59E0B",
-                }}
-              />
-            </div>
-            <p className="text-[10px] text-slate-500 mt-1 font-medium">
-              {pct}% of target
-            </p>
-          </div>
+          </Tooltip>
         );
       },
     },
     {
-      title: "Yield (L)",
+      title: "Output",
       key: "yield",
-      width: 130,
+      width: 120,
+      align: "center",
       render: (_, row) => {
+        if (!row.outputLitres || !row.inputLitres)
+          return (
+            <span className="text-[12px] text-slate-400">
+              {row.status === "in_progress" ? "Filling…" : "Not recorded"}
+            </span>
+          );
         const yieldPct = Math.round((row.outputLitres / row.inputLitres) * 100);
         return (
           <div>
-            <p className="text-sm font-semibold text-slate-800 tabular-nums">
-              {row.outputLitres.toLocaleString()} L
+            <p className="text-[13px] font-semibold text-slate-800 tabular-nums">
+              {row.outputLitres.toLocaleString("en-IN")} L
             </p>
-            <p className="text-[11px] text-slate-500">
-              <span
-                className={
-                  yieldPct >= 95 ? "text-emerald-600" : "text-amber-600"
-                }
-              >
-                {yieldPct}% yield
-              </span>
+            <p
+              className={`text-[11px] font-medium ${
+                yieldPct >= 95 ? "text-emerald-600" : "text-amber-600"
+              }`}
+            >
+              {yieldPct}% yield
             </p>
           </div>
         );
@@ -178,19 +239,18 @@ const ProductionBatchTable: React.FC<Props> = ({
     {
       title: "Cost / Unit",
       key: "cost",
-      width: 130,
+      width: 120,
+      align: "center",
       sorter: (a, b) => a.costPerUnit - b.costPerUnit,
       render: (_, row) => (
-        <Tooltip title={`Total: ₹${row.totalCost.toLocaleString()}`}>
-          <div>
-            <p className="text-sm font-bold text-slate-800 tabular-nums">
-              ₹{row.costPerUnit.toFixed(2)}
-            </p>
-            <p className="text-[11px] text-slate-400">
-              ₹{row.totalCost.toLocaleString()} total
-            </p>
-          </div>
-        </Tooltip>
+        <div>
+          <p className="text-[13px] font-bold text-slate-800 tabular-nums">
+            ₹{row.costPerUnit.toFixed(2)}
+          </p>
+          <p className="text-[11px] text-slate-400 tabular-nums">
+            ₹{row.totalCost.toLocaleString("en-IN")} total
+          </p>
+        </div>
       ),
     },
     {
@@ -198,6 +258,7 @@ const ProductionBatchTable: React.FC<Props> = ({
       dataIndex: "quality",
       key: "quality",
       width: 110,
+      align: "center",
       render: (q: QualityResult) => <QualityPill q={q} />,
     },
     {
@@ -205,6 +266,7 @@ const ProductionBatchTable: React.FC<Props> = ({
       dataIndex: "status",
       key: "status",
       width: 130,
+      align: "center",
       render: (s: ProductionStatus) => <StatusPill status={s} />,
     },
     {
@@ -212,23 +274,13 @@ const ProductionBatchTable: React.FC<Props> = ({
       dataIndex: "operator",
       key: "operator",
       width: 160,
+      align: "center",
       render: (name: string) => (
-        <div className="flex items-center gap-2">
-          <Avatar
-            size={28}
-            style={{
-              background: "linear-gradient(135deg,#0EA5E9,#6366F1)",
-              fontSize: 12,
-              fontWeight: 600,
-            }}
-          >
-            {name
-              .split(" ")
-              .map((p) => p[0])
-              .slice(0, 2)
-              .join("")}
-          </Avatar>
-          <span className="text-sm text-slate-700 truncate">{name}</span>
+        <div className="inline-flex items-center gap-2 text-left">
+          <span className="w-7 h-7 rounded-full bg-[var(--brand-soft)] text-[color:var(--brand-primary)] text-[10px] font-bold flex items-center justify-center shrink-0">
+            {initials(name)}
+          </span>
+          <span className="text-[13px] text-slate-700 whitespace-nowrap">{name}</span>
         </div>
       ),
     },
@@ -236,43 +288,15 @@ const ProductionBatchTable: React.FC<Props> = ({
       title: "",
       key: "actions",
       width: 60,
+      align: "center",
       fixed: "right",
       render: (_, row) => (
-        <Dropdown
-          trigger={["click"]}
-          placement="bottomRight"
-          menu={{
-            items: [
-              {
-                key: "view",
-                label: "View Details",
-                icon: <HiOutlineEye />,
-                onClick: () => onView?.(row),
-              },
-              {
-                key: "edit",
-                label: "Edit Batch",
-                icon: <HiOutlinePencilAlt />,
-                onClick: () => onEdit?.(row),
-              },
-              {
-                key: "qc",
-                label: "Quality Check",
-                icon: <HiOutlineClipboardCheck />,
-                onClick: () => onQC?.(row),
-              },
-              { type: "divider" },
-              {
-                key: "delete",
-                label: "Delete",
-                icon: <HiOutlineTrash />,
-                danger: true,
-                onClick: () => onDelete?.(row),
-              },
-            ],
-          }}
-        >
-          <button className="p-1.5 rounded-lg hover:bg-slate-100 transition-colors">
+        <Dropdown trigger={["click"]} placement="bottomRight" menu={{ items: menuFor(row) }}>
+          <button
+            type="button"
+            aria-label={`Actions for ${row.batchNo}`}
+            className="p-1.5 rounded-lg hover:bg-slate-100 transition-colors"
+          >
             <HiOutlineDotsVertical className="text-slate-500" size={18} />
           </button>
         </Dropdown>
@@ -286,14 +310,33 @@ const ProductionBatchTable: React.FC<Props> = ({
       dataSource={data}
       rowKey="id"
       loading={loading}
-      scroll={{ x: 1300 }}
-      pagination={{
-        pageSize: 10,
-        showSizeChanger: true,
-        showTotal: (total, range) =>
-          `Showing ${range[0]}–${range[1]} of ${total} batches`,
+      tableLayout="fixed"
+      scroll={{ x: 1180 }}
+      pagination={
+        compact
+          ? false
+          : {
+              pageSize: 10,
+              showSizeChanger: true,
+              showTotal: (total, range) => (
+                <span className="text-[11px] text-slate-400">
+                  Showing {range[0]}–{range[1]} of {total} batches
+                </span>
+              ),
+            }
+      }
+      locale={{
+        emptyText: (
+          <CustomEmpty
+            icon={<HiOutlineSearch size={24} />}
+            title="No batches match"
+            description="Try another batch number, product or operator, or clear the filters."
+            actionLabel={onClearFilters ? "Clear filters" : undefined}
+            onAction={onClearFilters}
+            size="sm"
+          />
+        ),
       }}
-      className="production-table"
     />
   );
 };

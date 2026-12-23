@@ -1,6 +1,6 @@
 import { useOrgConfig } from "../../../../config/OrgThemeContext";
 import React from "react";
-import { Table, Badge, InputNumber, Divider } from "antd";
+import { Table, Badge, InputNumber, Divider, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
   HiOutlineShoppingCart,
@@ -10,6 +10,8 @@ import {
   HiOutlineTag,
   HiOutlineExclamationCircle,
   HiOutlineCash,
+  HiOutlinePause,
+  HiOutlineCollection,
 } from "react-icons/hi";
 
 import { formatCurrency } from "../../utils/Helpers";
@@ -36,6 +38,11 @@ interface Props {
   onNotesChange: (v: string) => void;
   onDiscountChange: (v: number) => void;
   onPay: () => void;
+  /** Number of bills parked with Hold. */
+  heldCount: number;
+  onHold: () => void;
+  onOpenHeld: () => void;
+  isHolding?: boolean;
 }
 
 const CartPanel: React.FC<Props> = ({
@@ -58,6 +65,10 @@ const CartPanel: React.FC<Props> = ({
   onNotesChange,
   onDiscountChange,
   onPay,
+  heldCount,
+  onHold,
+  onOpenHeld,
+  isHolding = false,
 }) => {
   const { gstRate } = useOrgConfig();
   const columns: ColumnsType<CartItem> = [
@@ -188,14 +199,38 @@ const CartPanel: React.FC<Props> = ({
             />
           )}
         </div>
-        {(cart.length > 0 || billDate.option !== "today") && (
+        <div className="flex items-center gap-3">
           <button
-            onClick={onClearCart}
-            className="text-[11px] text-red-400 hover:text-red-600 font-medium"
+            type="button"
+            onClick={onOpenHeld}
+            aria-label={`Held bills: ${heldCount}`}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+              heldCount > 0
+                ? "border-[color:var(--brand-200)] bg-[var(--brand-soft)] text-[color:var(--brand-primary)] hover:border-[color:var(--brand-400)]"
+                : "border-gray-200 text-gray-500 hover:bg-gray-50"
+            }`}
           >
-            Clear All
+            <HiOutlineCollection className="w-3.5 h-3.5" />
+            Held bills
+            <span
+              className={`min-w-[18px] rounded-full px-1.5 text-center text-[10px] leading-[18px] tabular-nums ${
+                heldCount > 0
+                  ? "bg-[var(--brand-primary)] text-white"
+                  : "bg-gray-100 text-gray-500"
+              }`}
+            >
+              {heldCount}
+            </span>
           </button>
-        )}
+          {(cart.length > 0 || billDate.option !== "today") && (
+            <button
+              onClick={onClearCart}
+              className="text-[11px] text-red-400 hover:text-red-600 font-medium"
+            >
+              Clear All
+            </button>
+          )}
+        </div>
       </div>
 
       <BillDateControl {...billDate} />
@@ -289,11 +324,29 @@ const CartPanel: React.FC<Props> = ({
               </div>
             )}
           </div>
-          <div className="px-4 pb-4 pt-1">
+          <div className="px-4 pb-4 pt-1 flex gap-2">
+            <Tooltip title="Park this bill and serve the next customer (F8)">
+              <button
+                type="button"
+                onClick={onHold}
+                disabled={isHolding}
+                className="shrink-0 px-4 py-3 rounded-xl font-semibold text-[13px] flex items-center justify-center gap-1.5 border border-[color:var(--brand-200)] bg-[var(--brand-soft)] text-[color:var(--brand-primary)] hover:border-[color:var(--brand-400)] active:scale-[0.98] transition-all disabled:opacity-60 disabled:cursor-wait"
+              >
+                {isHolding ? (
+                  <span className="w-4 h-4 border-2 border-[color:var(--brand-300)] border-t-[color:var(--brand-primary)] rounded-full animate-spin" />
+                ) : (
+                  <HiOutlinePause className="w-4 h-4" />
+                )}
+                Hold
+                <span className="text-[10px] bg-white/70 px-1.5 py-0.5 rounded font-mono">
+                  F8
+                </span>
+              </button>
+            </Tooltip>
             <button
               onClick={onPay}
               disabled={!selectedCustomer || Boolean(billDate.error)}
-              className={`w-full py-3 rounded-xl font-semibold text-[13px] flex items-center justify-center gap-2 transition-all
+              className={`flex-1 min-w-0 py-3 rounded-xl font-semibold text-[13px] flex items-center justify-center gap-2 transition-all
                 ${
                   selectedCustomer
                     ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-200 active:scale-[0.98]"

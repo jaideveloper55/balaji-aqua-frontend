@@ -1,15 +1,35 @@
 import { useState } from "react";
-import { message } from "antd";
-import { addDays, dayLabel, todayIST } from "../constants/Orderconstants";
 import {
-  DUMMY_BOYS,
-  applyDummySave,
-  makeDummyOrders,
-} from "../constants/Orderdummy";
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import {
+  successNotification,
+  errorNotification,
+} from "../../../components/common/Notification";
+import { dayLabel, formatINR, todayIST } from "../constants/Orderconstants";
+import {
+  DELIVERY_KEYS,
+  apiErrorMessage,
+  assignDeliveryOrderApi,
+  cancelDeliveryOrderApi,
+  createDeliveryOrderApi,
+  deliverDeliveryOrderApi,
+  getDeliveryOptionsApi,
+  getDeliveryOrdersApi,
+  getDeliveryStatsApi,
+  refreshAfterBilling,
+  refreshDelivery,
+  updateDeliveryOrderApi,
+} from "../api/Delivery.api";
 import type {
+  DeliverOrderPayload,
+  DeliveryOptions,
   Order,
-  OrderCounts,
   OrderFilters,
+  OrderListResponse,
   OrderPayload,
   OrderStats,
   OrderStatus,
@@ -20,6 +40,11 @@ import Orderstatcards, { StatKey } from "../components/Orderstatcards";
 import Orderstatustabs from "../components/Orderstatustabs";
 import Ordertable from "../components/Ordertable";
 import Createordermodal from "../components/Createordermodal";
+import Deliverordermodal from "../components/Deliverordermodal";
+import Cancelordermodal from "../components/Cancelordermodal";
+import Deliveryboysmodal from "../components/Deliveryboysmodal";
+import Adddeliveryboymodal from "../components/Adddeliveryboymodal";
+import { useAuthStore } from "../../../store/auth.store";
 
 // The office mostly cares about TODAY, so the page starts there.
 const initialFilters = (): OrderFilters => ({
@@ -29,102 +54,165 @@ const initialFilters = (): OrderFilters => ({
   limit: 10,
 });
 
-// Does one order pass the filters? (The server will do this job later.)
-const matches = (o: Order, f: OrderFilters, ignoreStatus = false): boolean => {
-  const s = f.search?.trim().toLowerCase();
-  if (
-    s &&
-    !o.orderNo.toLowerCase().includes(s) &&
-    !o.customer.name.toLowerCase().includes(s)
-  )
-    return false;
-  if (f.unassigned && o.assignedTo) return false;
-  if (f.assignedToId && o.assignedTo?.id !== f.assignedToId) return false;
-  if (f.dateFrom && o.deliveryDate < f.dateFrom) return false;
-  if (f.dateTo && o.deliveryDate > f.dateTo) return false;
-  if (!ignoreStatus && f.status && o.status !== f.status) return false;
-  return true;
-};
+const EMPTY_COUNTS = { all: 0, PENDING: 0, DELIVERED: 0, CANCELLED: 0 };
 
 const DeliveryPage = () => {
+  const queryClient = useQueryClient();
+
   // ── State ─────────────────────────────────────────────────────────────────────────────────────
-  const [orders, setOrders] = useState<Order[]>(makeDummyOrders); // dummy "database"
   const [filters, setFilters] = useState<OrderFilters>(initialFilters);
   const [createOpen, setCreateOpen] = useState(false); // New Order modal
-  const [editOrder, setEditOrder] = useState<Order | null>(null); // Edit modal (the order being edited)
-  const [msg, msgHolder] = message.useMessage();
+  const [boysOpen, setBoysOpen] = useState(false); // Delivery Boys list
+  const [addBoyOpen, setAddBoyOpen] = useState(false); // Add Delivery Boy form
+  const [newBoyId, setNewBoyId] = useState<string | null>(null); // just added from the order form
+  // The backend lets Super Admins and Admins create Delivery Boy accounts (an Admin only for
+  // their own companies). Editing/removing accounts stays in User Access, Super Admin only.
+  const role = useAuthStore((s) => s.user?.role);
+  const canAddBoys = role === "SUPER_ADMIN" || role === "ADMIN";
+  const canManageUsers = role === "SUPER_ADMIN";
+  const [editOrder, setEditOrder] = useState<Order | null>(null); // Edit modal
+  const [deliverTarget, setDeliverTarget] = useState<Order | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<Order | null>(null);
+  const [assigningId, setAssigningId] = useState<string | null>(null);
 
-  // Change some filters. Any change goes back to page 1 (page 3 of a smaller result would be empty).
+  // Any filter change goes back to page 1 (page 3 of a smaller result would be empty).
   const patchFilters = (patch: Partial<OrderFilters>) =>
     setFilters((f) => ({ ...f, ...patch, page: 1 }));
   const clearFilters = () =>
     setFilters((f) => ({ page: 1, limit: f.limit, search: "" }));
 
-  // ── Work out what to show ─────────────────────────────────────────────────────────────────────
-  const filtered = orders.filter((o) => matches(o, filters));
-  const rows = filtered.slice(
-    (filters.page - 1) * filters.limit,
-    filters.page * filters.limit
-  );
+  // ── Queries ───────────────────────────────────────────────────────────────────────────────────
+  const {
+    data: list,
+    isLoading,
+    refetch,
+  } = useQuery<OrderListResponse>({
+    queryKey: [...DELIVERY_KEYS.orders, filters],
+    queryFn: () => getDeliveryOrdersApi(filters).then((r) => r.data),
+    placeholderData: keepPreviousData, // keep the old rows while the next page loads
+    staleTime: 1000 * 30,
+  });
 
-  // Tab counts ignore the status filter, so the tabs don't jump around when you click them.
-  const inScope = orders.filter((o) => matches(o, filters, true));
-  const counts: OrderCounts = {
-    all: inScope.length,
-    PENDING: inScope.filter((o) => o.status === "PENDING").length,
-    DELIVERED: inScope.filter((o) => o.status === "DELIVERED").length,
-    CANCELLED: inScope.filter((o) => o.status === "CANCELLED").length,
-  };
+  const { data: stats, refetch: refetchStats } = useQuery<OrderStats>({
+    queryKey: DELIVERY_KEYS.stats,
+    queryFn: () => getDeliveryStatsApi().then((r) => r.data),
+    staleTime: 1000 * 30,
+    refetchInterval: 1000 * 60, // "late" depends on the clock, so refresh the cards every minute
+  });
 
-  // The four cards always look at the WHOLE day, not at the current filters.
-  const today = todayIST();
-  const todays = orders.filter((o) => o.deliveryDate === today);
-  const stats: OrderStats = {
-    today: {
-      total: todays.length,
-      pending: todays.filter((o) => o.status === "PENDING").length,
-      delivered: todays.filter((o) => o.status === "DELIVERED").length,
-      cancelled: todays.filter((o) => o.status === "CANCELLED").length,
+  // Delivery boys for the filter + assign dropdowns
+  const { data: options, isLoading: boysLoading } = useQuery<DeliveryOptions>({
+    queryKey: [...DELIVERY_KEYS.options, "none"],
+    queryFn: () => getDeliveryOptionsApi().then((r) => r.data),
+    staleTime: 1000 * 60 * 5,
+  });
+  const boys = options?.boys ?? [];
+
+  // ── Mutations ─────────────────────────────────────────────────────────────────────────────────
+  const fail = (title: string, fallback: string) => (err: unknown) =>
+    errorNotification(title, apiErrorMessage(err, fallback));
+
+  const saveMutation = useMutation({
+    mutationFn: ({ id, payload }: { id?: string; payload: OrderPayload }) =>
+      (id
+        ? updateDeliveryOrderApi(id, payload)
+        : createDeliveryOrderApi(payload)
+      ).then((r) => r.data as Order),
+    onSuccess: (saved, { id }) => {
+      successNotification(
+        id ? "Order Updated" : "Order Created",
+        `${saved.orderNo} for ${saved.customer.name} · ${dayLabel(saved.deliveryDate)}`
+      );
+      refreshDelivery(queryClient);
+      setCreateOpen(false);
+      setEditOrder(null);
+
+      // A new order for tomorrow would vanish from a "Today" list - looks like it wasn't saved.
+      // So if the list's dates can't show it, jump to its day.
+      const outside =
+        (filters.dateFrom && saved.deliveryDate < filters.dateFrom) ||
+        (filters.dateTo && saved.deliveryDate > filters.dateTo) ||
+        filters.needsAction;
+      if (outside) {
+        setFilters((f) => ({
+          page: 1,
+          limit: f.limit,
+          search: "",
+          dateFrom: saved.deliveryDate,
+          dateTo: saved.deliveryDate,
+        }));
+      }
     },
-    overdue: orders.filter(
-      (o) => o.status === "PENDING" && o.deliveryDate < today
-    ).length,
-    unassigned: orders.filter((o) => o.status === "PENDING" && !o.assignedTo)
-      .length,
-  };
+    onError: fail("Could not save the order", "Please check the form and try again"),
+  });
+
+  const assignMutation = useMutation({
+    mutationFn: ({ order, boyId }: { order: Order; boyId: string | null }) =>
+      assignDeliveryOrderApi(order.id, boyId).then((r) => r.data as Order),
+    onMutate: ({ order }) => setAssigningId(order.id),
+    onSuccess: (saved) => {
+      successNotification(
+        saved.assignedTo ? "Delivery Boy Assigned" : "Delivery Boy Removed",
+        saved.assignedTo
+          ? `${saved.orderNo} will be delivered by ${saved.assignedTo.name}`
+          : `${saved.orderNo} has no delivery boy now`
+      );
+      refreshDelivery(queryClient);
+    },
+    onError: fail("Could not assign", "Please try again"),
+    onSettled: () => setAssigningId(null),
+  });
+
+  const deliverMutation = useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: DeliverOrderPayload }) =>
+      deliverDeliveryOrderApi(id, payload).then((r) => r.data as Order),
+    onSuccess: (saved) => {
+      successNotification(
+        "Delivered & Billed",
+        saved.bill
+          ? `${saved.bill.invoiceNo} · ${formatINR(saved.bill.amount)} added to ${saved.customer.name}'s account`
+          : `${saved.orderNo} marked delivered`
+      );
+      setDeliverTarget(null);
+      refreshAfterBilling(queryClient); // stock, bills and balances changed
+    },
+    onError: fail("Could not complete the delivery", "Please try again"),
+  });
+
+  const cancelMutation = useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+      cancelDeliveryOrderApi(id, { reason }).then((r) => r.data as Order),
+    onSuccess: (saved) => {
+      successNotification("Order Cancelled", `${saved.orderNo} was cancelled`);
+      setCancelTarget(null);
+      refreshDelivery(queryClient);
+    },
+    onError: fail("Could not cancel the order", "Please try again"),
+  });
 
   // ── Handlers ──────────────────────────────────────────────────────────────────────────────────
   // Clicking a card = "show me exactly these orders".
   const handleStat = (key: StatKey) => {
+    const today = todayIST();
     const base = {
       search: "",
       assignedToId: undefined,
       unassigned: undefined,
+      needsAction: undefined,
       page: 1,
     };
     if (key === "today")
-      setFilters((f) => ({
-        ...f,
-        ...base,
-        status: undefined,
-        dateFrom: today,
-        dateTo: today,
-      }));
+      setFilters((f) => ({ ...f, ...base, status: undefined, dateFrom: today, dateTo: today }));
     else if (key === "delivered")
-      setFilters((f) => ({
-        ...f,
-        ...base,
-        status: "DELIVERED",
-        dateFrom: today,
-        dateTo: today,
-      }));
+      setFilters((f) => ({ ...f, ...base, status: "DELIVERED", dateFrom: today, dateTo: today }));
     else if (key === "overdue")
       setFilters((f) => ({
         ...f,
         ...base,
         status: "PENDING",
+        needsAction: true,
         dateFrom: undefined,
-        dateTo: addDays(today, -1),
+        dateTo: undefined,
       }));
     else
       setFilters((f) => ({
@@ -132,53 +220,9 @@ const DeliveryPage = () => {
         ...base,
         status: "PENDING",
         unassigned: true,
-        dateFrom: undefined,
-        dateTo: undefined,
+        dateFrom: today,
+        dateTo: today,
       }));
-  };
-
-  // Assign from the table row: change the dummy order in state (the API call comes later).
-  const handleAssign = (order: Order, boyId: string | null) => {
-    const boy = DUMMY_BOYS.find((b) => b.id === boyId);
-    setOrders((list) =>
-      list.map((o) =>
-        o.id === order.id
-          ? { ...o, assignedTo: boy ? { id: boy.id, name: boy.name } : null }
-          : o
-      )
-    );
-    msg.success(
-      boy
-        ? `${order.orderNo} will be delivered by ${boy.name}`
-        : `${order.orderNo} has no delivery boy now`
-    );
-  };
-
-  // Save from the New / Edit modal. The dummy "backend" numbers and stores the order in state;
-  // with the API this becomes a useMutation (POST /orders or PATCH /orders/:id).
-  const handleSave = (payload: OrderPayload) => {
-    const { orders: next, saved } = applyDummySave(orders, payload, editOrder);
-    setOrders(next);
-    msg.success(
-      `${saved.orderNo} ${editOrder ? "updated" : "created"} for ${
-        saved.customer.name
-      }`
-    );
-
-    // A new order for tomorrow would vanish from a "Today" list - looks like it wasn't saved.
-    // So if the list can't show it, jump to its day.
-    if (!matches(saved, filters)) {
-      setFilters((f) => ({
-        page: 1,
-        limit: f.limit,
-        search: "",
-        dateFrom: saved.deliveryDate,
-        dateTo: saved.deliveryDate,
-      }));
-      msg.info(
-        `Showing ${dayLabel(saved.deliveryDate)}, where ${saved.orderNo} is`
-      );
-    }
   };
 
   const closeForm = () => {
@@ -186,15 +230,12 @@ const DeliveryPage = () => {
     setEditOrder(null);
   };
 
-  // The Cancel dialog is Screen 3. For now the menu item just says so.
-  const soon = (what: string) => () =>
-    msg.info(`${what} - we build this screen next`);
-
   const hasFilters = !!(
     filters.search ||
     filters.status ||
     filters.assignedToId ||
     filters.unassigned ||
+    filters.needsAction ||
     filters.dateFrom ||
     filters.dateTo
   );
@@ -203,41 +244,48 @@ const DeliveryPage = () => {
   // ── Render ────────────────────────────────────────────────────────────────────────────────────
   return (
     <div className="space-y-6">
-      {msgHolder}
-
-      <Deliveryheader onCreate={() => setCreateOpen(true)} />
+      <Deliveryheader
+        stats={stats}
+        onCreate={() => setCreateOpen(true)}
+        boysCount={boysLoading ? undefined : boys.length}
+        onManageBoys={() => setBoysOpen(true)}
+      />
 
       <Orderstatcards stats={stats} onSelect={handleStat} />
 
       <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <Orderstatustabs
           active={filters.status}
-          counts={counts}
+          counts={list?.counts ?? EMPTY_COUNTS}
           onChange={setStatus}
-          onRefresh={() => msg.success("Up to date")}
+          onRefresh={() => {
+            refetch();
+            refetchStats();
+          }}
         />
 
         <Orderfilterbar
           filters={filters}
-          boys={DUMMY_BOYS}
+          boys={boys}
+          boysLoading={boysLoading}
           onChange={patchFilters}
           onClear={clearFilters}
         />
 
         <Ordertable
-          orders={rows}
-          loading={false}
-          boys={DUMMY_BOYS}
+          orders={list?.data ?? []}
+          loading={isLoading}
+          boys={boys}
           page={filters.page}
           pageSize={filters.limit}
-          total={filtered.length}
+          total={list?.pagination.total ?? 0}
+          assigningId={assigningId}
           hasFilters={hasFilters}
-          onPageChange={(page, limit) =>
-            setFilters((f) => ({ ...f, page, limit }))
-          }
+          onPageChange={(page, limit) => setFilters((f) => ({ ...f, page, limit }))}
           onEdit={setEditOrder}
-          onCancel={soon("Cancel order dialog")}
-          onAssign={handleAssign}
+          onCancel={setCancelTarget}
+          onDeliver={setDeliverTarget}
+          onAssign={(order, boyId) => assignMutation.mutate({ order, boyId })}
           onCreate={() => setCreateOpen(true)}
           onClearFilters={clearFilters}
         />
@@ -248,8 +296,53 @@ const DeliveryPage = () => {
         <Createordermodal
           open
           order={editOrder}
-          onClose={closeForm}
-          onSave={handleSave}
+          saving={saveMutation.isPending}
+          onClose={() => {
+            setNewBoyId(null);
+            closeForm();
+          }}
+          onSave={(payload) => saveMutation.mutate({ id: editOrder?.id, payload })}
+          onAddBoy={canAddBoys ? () => setAddBoyOpen(true) : undefined}
+          newBoyId={newBoyId}
+        />
+      )}
+
+      <Deliveryboysmodal
+        open={boysOpen}
+        onClose={() => setBoysOpen(false)}
+        boys={boys}
+        loading={boysLoading}
+        canAdd={canAddBoys}
+        canManage={canManageUsers}
+        onAdd={() => setAddBoyOpen(true)}
+      />
+
+      {/* Rendered after the other modals so it opens on top of them. */}
+      <Adddeliveryboymodal
+        open={addBoyOpen}
+        onClose={() => setAddBoyOpen(false)}
+        onCreated={(id) => {
+          if (createOpen || editOrder) setNewBoyId(id);
+        }}
+      />
+
+      {deliverTarget && (
+        <Deliverordermodal
+          order={deliverTarget}
+          saving={deliverMutation.isPending}
+          onClose={() => setDeliverTarget(null)}
+          onConfirm={(payload) =>
+            deliverMutation.mutate({ id: deliverTarget.id, payload })
+          }
+        />
+      )}
+
+      {cancelTarget && (
+        <Cancelordermodal
+          order={cancelTarget}
+          saving={cancelMutation.isPending}
+          onClose={() => setCancelTarget(null)}
+          onConfirm={(reason) => cancelMutation.mutate({ id: cancelTarget.id, reason })}
         />
       )}
     </div>

@@ -2,6 +2,15 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
 import { fmt, fmtDate } from "./helpers";
+import {
+  downloadReportPdf,
+  fmtMoney,
+  fmtNumber,
+  plural,
+  reportSection,
+  type ReportColumn,
+  type Tone,
+} from "../lib/pdf/reportPdf";
 import type { LedgerEntry } from "../modules/customers/types/Customer";
 import { ENTRY_MAP } from "../modules/customers/constants/ledgerConstants";
 
@@ -643,136 +652,71 @@ export const generateInvoicePDF = (
 };
 
 // ═══════════════════════════════════════════════════════════════════════
-// LEDGER PDF (unchanged)
+// LEDGER PDF — shared report layout (src/lib/pdf/reportPdf.ts)
 // ═══════════════════════════════════════════════════════════════════════
-export const generateLedgerPDF = (
+export const generateLedgerPDF = async (
   entries: LedgerEntry[],
   fromDate: string,
   toDate: string,
   _exportType: string,
   showGST: boolean
-): void => {
-  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-  const pageW = doc.internal.pageSize.width;
-  const pageH = doc.internal.pageSize.height;
-  const margin = 14;
+): Promise<void> => {
+  const amountOf = (r: LedgerEntry, side: "debit" | "credit") => {
+    const raw = side === "debit" ? r.debitAmount : r.creditAmount;
+    return raw > 0 ? (showGST ? raw : getBaseAmount(r)) : 0;
+  };
+  const sum = (pick: (r: LedgerEntry) => number) => entries.reduce((t, r) => t + pick(r), 0);
+  const debit = sum((r) => amountOf(r, "debit"));
+  const credit = sum((r) => amountOf(r, "credit"));
+  const cgst = sum((r) => r.cgst);
+  const sgst = sum((r) => r.sgst);
+  const cell = (n: number) => (n > 0 ? fmtNumber(n) : "-");
+  const typeTone = (r: LedgerEntry): Tone =>
+    r.creditAmount > 0 ? "success" : r.debitAmount > 0 ? "info" : "neutral";
 
-  doc.setFillColor(...PRIMARY);
-  doc.rect(0, 0, pageW, 30, "F");
-  doc.setFontSize(16);
-  doc.setTextColor(...WHITE);
-  doc.setFont("helvetica", "bold");
-  doc.text(
-    "Account Ledger Report" + (showGST ? " (With GST)" : " (Excl. GST)"),
-    margin,
-    14
-  );
-  doc.setFontSize(8);
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(200, 220, 255);
-  doc.text(`${COMPANY.name} • ${COMPANY.gstin}`, margin, 21);
-  doc.setTextColor(...WHITE);
-  doc.text(
-    fromDate && toDate
-      ? fmtDate(fromDate) + " to " + fmtDate(toDate)
-      : "All Dates",
-    pageW - margin,
-    12,
-    { align: "right" }
-  );
-  doc.text(
-    "Entries: " +
-      entries.length +
-      " | Generated: " +
-      new Date().toLocaleDateString("en-IN"),
-    pageW - margin,
-    19,
-    { align: "right" }
-  );
-
-  const heads = showGST
-    ? [
-        [
-          "Date",
-          "Type",
-          "Description",
-          "Ref",
-          "Debit",
-          "Credit",
-          "CGST",
-          "SGST",
-          "Balance",
-        ],
-      ]
-    : [
-        [
-          "Date",
-          "Type",
-          "Description",
-          "Ref",
-          "Debit (Base)",
-          "Credit (Base)",
-          "Balance",
-        ],
-      ];
-
-  const rows = entries.map((r) => {
-    const baseAmount = getBaseAmount(r);
-    return showGST
+  const columns: ReportColumn<LedgerEntry>[] = [
+    { key: "date", header: "Date", width: 30, value: (r) => fmtDate(r.entryDate) },
+    { key: "type", header: "Type", width: 28, bold: true, value: (r) => ENTRY_MAP[r.entryType]?.label ?? r.entryType, tone: typeTone },
+    { key: "desc", header: "Description", width: showGST ? 58 : 76, align: "left", value: (r) => r.description },
+    { key: "ref", header: "Ref", width: 30, muted: true, value: (r) => r.referenceNo },
+    { key: "debit", header: showGST ? "Debit" : "Debit (base)", width: 28, value: (r) => cell(amountOf(r, "debit")) },
+    { key: "credit", header: showGST ? "Credit" : "Credit (base)", width: 28, value: (r) => cell(amountOf(r, "credit")), tone: (r) => (r.creditAmount > 0 ? "success" : undefined) },
+    ...(showGST
       ? [
-          fmtDate(r.entryDate),
-          ENTRY_MAP[r.entryType]?.label ?? r.entryType,
-          r.description ?? "-",
-          r.referenceNo ?? "-",
-          r.debitAmount > 0 ? "Rs." + fmt(r.debitAmount) : "-",
-          r.creditAmount > 0 ? "Rs." + fmt(r.creditAmount) : "-",
-          r.cgst > 0 ? "Rs." + fmt(r.cgst) : "-",
-          r.sgst > 0 ? "Rs." + fmt(r.sgst) : "-",
-          "Rs." + fmt(r.balance),
+          { key: "cgst", header: "CGST", width: 20, muted: true, value: (r: LedgerEntry) => cell(r.cgst) },
+          { key: "sgst", header: "SGST", width: 20, muted: true, value: (r: LedgerEntry) => cell(r.sgst) },
         ]
-      : [
-          fmtDate(r.entryDate),
-          ENTRY_MAP[r.entryType]?.label ?? r.entryType,
-          r.description ?? "-",
-          r.referenceNo ?? "-",
-          r.debitAmount > 0 ? "Rs." + fmt(baseAmount) : "-",
-          r.creditAmount > 0 ? "Rs." + fmt(baseAmount) : "-",
-          "Rs." + fmt(r.balance),
-        ];
+      : []),
+    { key: "balance", header: "Balance", width: 30, bold: true, value: (r) => fmtNumber(r.balance), tone: (r) => (r.balance > 0 ? "danger" : "ink") },
+  ];
+
+  await downloadReportPdf({
+    title: "Account ledger",
+    documentLabel: "Customer ledger",
+    subtitle: `${fromDate && toDate ? `${fmtDate(fromDate)} to ${fmtDate(toDate)}` : "All dates"}  ·  ${plural(entries.length, "entry", "entries")}  ·  ${showGST ? "with GST" : "excluding GST"}  ·  amounts in Rs.`,
+    kpis: [
+      { label: "Entries", value: fmtNumber(entries.length) },
+      { label: "Total debit", value: fmtMoney(debit) },
+      { label: "Total credit", value: fmtMoney(credit), tone: "success" },
+      { label: "Net due", value: fmtMoney(debit - credit), tone: debit - credit > 0 ? "danger" : "success" },
+    ],
+    sections: [
+      reportSection<LedgerEntry>({
+        columns,
+        rows: entries,
+        total: {
+          label: "Total",
+          values: {
+            debit: fmtMoney(debit),
+            credit: fmtMoney(credit),
+            ...(showGST ? { cgst: fmtNumber(cgst), sgst: fmtNumber(sgst) } : {}),
+          },
+        },
+        emptyText: "No ledger entries in this range.",
+      }),
+    ],
+    fileName: "ledger_report",
   });
-
-  autoTable(doc, {
-    startY: 38,
-    head: heads,
-    body: rows,
-    margin: { left: margin, right: margin },
-    theme: "plain",
-    headStyles: {
-      fillColor: PRIMARY,
-      textColor: WHITE,
-      fontStyle: "bold",
-      fontSize: 7.5,
-      cellPadding: 3.5,
-    },
-    bodyStyles: {
-      fontSize: 7,
-      textColor: [51, 65, 85],
-      cellPadding: 3,
-      lineColor: BORDER,
-      lineWidth: 0.15,
-    },
-    alternateRowStyles: { fillColor: [249, 250, 251] },
-  });
-
-  const pc = doc.getNumberOfPages();
-  for (let i = 1; i <= pc; i++) {
-    doc.setPage(i);
-    doc.setFontSize(6.5);
-    doc.setTextColor(180, 180, 180);
-    doc.text("Page " + i + "/" + pc + " | " + COMPANY.name, margin, pageH - 7);
-  }
-
-  doc.save("Ledger_Report_" + new Date().toISOString().slice(0, 10) + ".pdf");
 };
 
 // ═══════════════════════════════════════════════════════════════════════

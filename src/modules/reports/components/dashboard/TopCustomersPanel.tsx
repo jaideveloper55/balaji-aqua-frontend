@@ -10,7 +10,8 @@ import {
 import { TopCustomer } from "../../types/Reports";
 import { exportData } from "../../utils/export";
 import { formatINR } from "../../utils/format";
-import SectionCard from "../SectionCard";
+import CustomEmpty from "../../../../components/common/CustomEmpty";
+import CustomSectionCard from "../../../../components/common/CustomSectionCard";
 
 
 interface Props {
@@ -52,8 +53,9 @@ const TopCustomersPanel: React.FC<Props> = ({ data, loading }) => {
           <Avatar
             size={36}
             style={{
-              background: "linear-gradient(135deg,#3b82f6,#8b5cf6)",
+              background: "var(--brand-primary)",
               fontWeight: 600,
+              flexShrink: 0,
             }}
           >
             {name
@@ -103,7 +105,7 @@ const TopCustomersPanel: React.FC<Props> = ({ data, loading }) => {
             </p>
             <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-blue-500"
+                className="h-full rounded-full bg-[var(--brand-primary)]"
                 style={{ width: `${pct}%` }}
               />
             </div>
@@ -167,20 +169,21 @@ const TopCustomersPanel: React.FC<Props> = ({ data, loading }) => {
   };
 
   return (
-    <SectionCard
-      title="Top Customers"
-      subtitle="Highest revenue contributors"
+    <CustomSectionCard
+      title="Top customers"
+      subtitle="Ranked by revenue in this period"
       icon={<HiOutlineUsers size={16} />}
-      iconBg="bg-gradient-to-br from-blue-50 to-blue-100"
-      iconColor="text-blue-600"
+      bodyClassName="!p-0"
       action={
-        <Button
-          icon={<HiOutlineDownload size={14} />}
-          onClick={handleExport}
-          className="!rounded-lg !h-8"
-        >
-          Export
-        </Button>
+        data.length > 0 && (
+          <Button
+            icon={<HiOutlineDownload size={15} />}
+            onClick={handleExport}
+            className="!rounded-xl !h-9"
+          >
+            Export
+          </Button>
+        )
       }
     >
       <Table
@@ -188,10 +191,23 @@ const TopCustomersPanel: React.FC<Props> = ({ data, loading }) => {
         dataSource={data}
         rowKey="id"
         loading={loading}
-        pagination={{ pageSize: 8, showSizeChanger: false }}
+        pagination={
+          data.length > 8 ? { pageSize: 8, showSizeChanger: false } : false
+        }
         scroll={{ x: 850 }}
+        locale={{
+          emptyText: (
+            <CustomEmpty
+              icon={<HiOutlineUsers size={24} />}
+              title="No customers"
+              description="No customer placed an order in this period."
+              tone="slate"
+              size="sm"
+            />
+          ),
+        }}
       />
-    </SectionCard>
+    </CustomSectionCard>
   );
 };
 

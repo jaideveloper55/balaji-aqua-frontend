@@ -21,6 +21,13 @@ interface Props {
   onCreated: (payload: CreateUserPayload) => void;
   existingUsers: UamUser[];
   isSubmitting: boolean;
+  /** Fix the role (the Role field is hidden), e.g. adding a delivery boy from Delivery. */
+  presetRole?: AssignableRole;
+  /** Companies picked when the form opens, e.g. the active company. */
+  defaultCompanyIds?: string[];
+  title?: string;
+  subtitle?: string;
+  submitLabel?: string;
 }
 
 const ROLE_OPTIONS: { value: AssignableRole; label: string }[] = [
@@ -59,6 +66,11 @@ const CreateUserModal = ({
   onCreated,
   existingUsers,
   isSubmitting,
+  presetRole,
+  defaultCompanyIds,
+  title = "Add User",
+  subtitle = "Create a new account and assign their access level",
+  submitLabel = "Create User",
 }: Props) => {
   const {
     control,
@@ -68,7 +80,15 @@ const CreateUserModal = ({
   } = useForm<FormValues>({ defaultValues: DEFAULT_VALUES });
 
   useEffect(() => {
-    if (open) reset(DEFAULT_VALUES);
+    if (open) {
+      reset({
+        ...DEFAULT_VALUES,
+        role: presetRole ?? DEFAULT_VALUES.role,
+        companyIds: defaultCompanyIds ?? DEFAULT_VALUES.companyIds,
+      });
+    }
+    // Only reset when the modal opens; callers may pass new array literals.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, reset]);
 
   const { data: companies, isLoading: isLoadingCompanies } = useQuery({
@@ -109,7 +129,7 @@ const CreateUserModal = ({
         disabled={isSubmitting}
         className="px-5 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-[color:var(--brand-on-primary)] font-semibold text-sm transition shadow-sm shadow-[color:color-mix(in_srgb,var(--brand-primary)_25%,transparent)] disabled:opacity-50"
       >
-        {isSubmitting ? "Creating..." : "Create User"}
+        {isSubmitting ? "Creating..." : submitLabel}
       </button>
     </div>
   );
@@ -118,8 +138,8 @@ const CreateUserModal = ({
     <CustomModal
       open={open}
       onClose={onClose}
-      title="Add User"
-      subtitle="Create a new account and assign their access level"
+      title={title}
+      subtitle={subtitle}
       icon={<HiOutlineUserAdd size={22} />}
       iconTone="blue"
       size="lg"
@@ -219,16 +239,25 @@ const CreateUserModal = ({
               They can change this after their first login.
             </p>
 
-            <CustomSelect
-              label="Role"
-              name="role"
-              control={control}
-              errors={errors}
-              placeholder="Select a role"
-              options={ROLE_OPTIONS}
-              isrequired
-              rules={{ required: "Select a role" }}
-            />
+            {presetRole ? (
+              <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+                <span className="text-sm text-slate-600">Role</span>
+                <span className="text-sm font-semibold text-slate-800">
+                  {ROLE_OPTIONS.find((r) => r.value === presetRole)?.label}
+                </span>
+              </div>
+            ) : (
+              <CustomSelect
+                label="Role"
+                name="role"
+                control={control}
+                errors={errors}
+                placeholder="Select a role"
+                options={ROLE_OPTIONS}
+                isrequired
+                rules={{ required: "Select a role" }}
+              />
+            )}
 
             <CustomSelect
               label="Company"

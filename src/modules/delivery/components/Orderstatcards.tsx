@@ -17,46 +17,62 @@ interface Props {
 const Orderstatcards = ({ stats, onSelect }: Props) => {
   const n = (v?: number) => (v === undefined ? "–" : v);
 
+  const t = stats?.today;
   const cards = [
     {
       key: "today" as const,
       label: "Today's Orders",
       icon: HiOutlineClipboardList,
-      value: n(stats?.today.total),
+      value: n(t?.total),
       color: "#2563eb",
       bg: "#eff6ff",
-      tooltip: "Everything planned for today – click to see it",
+      alert: false,
+      hint: t ? `${t.pending} to deliver · ${t.cancelled} cancelled` : undefined,
+      tooltip: "Every order planned for today – click to see them",
     },
     {
       key: "delivered" as const,
       label: "Delivered Today",
       icon: HiOutlineCheckCircle,
-      value: n(stats?.today.delivered),
+      value: n(t?.delivered),
       color: "#059669",
       bg: "#ecfdf5",
-      tooltip: stats
-        ? `${stats.today.pending} still pending today – click to see the delivered ones`
-        : undefined,
+      alert: false,
+      hint:
+        t && t.total - t.cancelled > 0
+          ? `${Math.round(
+              (t.delivered / (t.total - t.cancelled)) * 100
+            )}% of today done`
+          : undefined,
+      tooltip: "Click to see today's delivered orders",
     },
     {
       key: "overdue" as const,
-      label: "Overdue",
+      label: "Overdue / Late",
       icon: HiOutlineClock,
-      value: n(stats?.overdue),
+      value: n(stats ? stats.overdue + (t?.late ?? 0) : undefined),
       color: "#dc2626",
       bg: "#fef2f2",
-      alert: (stats?.overdue ?? 0) > 0,
-      tooltip: "Pending orders whose delivery day has passed – click to review",
+      alert: !!stats && stats.overdue + (t?.late ?? 0) > 0,
+      hint: stats
+        ? `${stats.overdue} from earlier days · ${t?.late ?? 0} late today`
+        : undefined,
+      tooltip:
+        "Overdue: still pending from an earlier day. Late: today's time slot has already ended. Click to review",
     },
     {
       key: "unassigned" as const,
-      label: "Not Assigned",
+      label: "Not Assigned Today",
       icon: HiOutlineUserAdd,
-      value: n(stats?.unassigned),
+      value: n(t?.unassigned),
       color: "#d97706",
       bg: "#fffbeb",
-      alert: (stats?.unassigned ?? 0) > 0,
-      tooltip: "Pending orders with no delivery boy yet – click to assign them",
+      alert: (t?.unassigned ?? 0) > 0,
+      hint:
+        stats && stats.unassignedOtherDays > 0
+          ? `+${stats.unassignedOtherDays} on other days`
+          : undefined,
+      tooltip: "Today's pending orders with no delivery boy yet – click to assign them",
     },
   ];
 
@@ -78,8 +94,10 @@ const Orderstatcards = ({ stats, onSelect }: Props) => {
               value={c.value}
               color={c.color}
               bg={c.bg}
-              alert={"alert" in c ? c.alert : false}
+              alert={c.alert}
+              hint={c.hint}
               tooltip={c.tooltip}
+              interactive
             />
           </button>
         );

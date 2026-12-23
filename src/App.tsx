@@ -7,7 +7,6 @@ import AdminLayout from "./components/layouts/AdminLayout";
 import CustomerPage from "./modules/customers/pages/Customerpage";
 import Companies from "./modules/companies/pages/Companies";
 import ProductsPage from "./modules/products/pages/ProductsPage";
-import JarTrackingPage from "./modules/jar-tracking/pages/JarTrackingPage";
 import BillingPage from "./modules/billing/pages/Billingpage";
 import InventoryPage from "./modules/inventory/page/Inventorypage";
 import ProfilePage from "./modules/profile/pages/ProfilePage";
@@ -17,7 +16,7 @@ import AttendancePage from "./modules/attendance/pages/Attendancepage";
 import SalaryPage from "./modules/salary/pages/Salarypage";
 import ExpensesPage from "./modules/expenses/pages/Expensespage";
 import ProductionPage from "./modules/production/pages/Productionpage";
-import ReportsPage from "./modules/reports/pages/Reportspage";
+// import ReportsPage from "./modules/reports/pages/Reportspage"; // hidden until connected to real data
 import Dashboard from "./modules/dashboard/pages/DashboardPage";
 import UamPage from "./modules/uam/UamPage";
 import DeliveryPage from "./modules/delivery/pages/Deliverypage";
@@ -122,12 +121,11 @@ function App() {
               authenticated for now rather than guessing a mapping. ── */}
           <Route path="profile" element={<ProfilePage />} />
           <Route path="company" element={<Companies />} />
-          <Route path="jar-tracking" element={<JarTrackingPage />} />
           <Route path="employees" element={<EmployeesPage />} />
           <Route path="attendance" element={<AttendancePage />} />
           <Route path="salary" element={<SalaryPage />} />
           <Route path="production" element={<ProductionPage />} />
-          <Route path="reports" element={<ReportsPage />} />
+          {/* <Route path="reports" element={<ReportsPage />} /> */}
         </Route>
 
         {/* ─── 404 FALLBACK ───────────────────────────────────────────── */}

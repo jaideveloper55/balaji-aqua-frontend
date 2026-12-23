@@ -18,10 +18,10 @@ const CostBreakdownPanel: React.FC<Props> = ({ breakdown, onViewDetails }) => {
   }).sort((a, b) => b.value - a.value);
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-100 p-6 h-full">
+    <div className="bg-white rounded-2xl border border-slate-200 p-5 h-full">
       <div className="flex items-start justify-between mb-5">
         <div>
-          <h3 className="text-base font-bold text-slate-800">Cost Breakdown</h3>
+          <h3 className="text-[15px] font-bold text-slate-800">Cost Breakdown</h3>
           <p className="text-xs text-slate-500 mt-0.5">
             This month's production cost split
           </p>
@@ -29,7 +29,7 @@ const CostBreakdownPanel: React.FC<Props> = ({ breakdown, onViewDetails }) => {
         {onViewDetails && (
           <button
             onClick={onViewDetails}
-            className="flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 transition-colors"
+            className="flex items-center gap-1 text-xs font-semibold text-[color:var(--brand-primary)] hover:opacity-80 transition-colors"
           >
             View Details <HiOutlineArrowRight size={14} />
           </button>

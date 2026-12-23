@@ -1,6 +1,7 @@
 import { Table, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
+  HiOutlineAnnotation,
   HiOutlineClock,
   HiOutlineLocationMarker,
   HiOutlinePhone,
@@ -10,6 +11,7 @@ import {
   dayLabel,
   formatINR,
   initials,
+  isLate,
   isOverdue,
   todayIST,
 } from "../constants/Orderconstants";
@@ -30,6 +32,7 @@ interface Props {
   onPageChange: (page: number, pageSize: number) => void;
   onEdit: (order: Order) => void;
   onCancel: (order: Order) => void;
+  onDeliver: (order: Order) => void;
   onAssign: (order: Order, boyId: string | null) => void;
   onCreate: () => void;
   onClearFilters: () => void;
@@ -53,6 +56,7 @@ const Ordertable = ({
   onPageChange,
   onEdit,
   onCancel,
+  onDeliver,
   onAssign,
   onCreate,
   onClearFilters,
@@ -67,9 +71,11 @@ const Ordertable = ({
           <span className="w-fit whitespace-nowrap rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">
             {o.orderNo}
           </span>
-          <span className="whitespace-nowrap text-xs text-slate-400">
-            {dayjs(o.createdAt).format("D MMM, h:mm A")}
-          </span>
+          <Tooltip title={`Order taken ${dayjs(o.createdAt).format("D MMM YYYY, h:mm A")}`}>
+            <span className="whitespace-nowrap text-[11px] text-slate-400">
+              Booked {dayjs(o.createdAt).format("D MMM, h:mm A")}
+            </span>
+          </Tooltip>
         </div>
       ),
     },
@@ -133,8 +139,13 @@ const Ordertable = ({
               </div>
               <div className="mt-0.5 text-xs text-slate-400">
                 {units} {units === 1 ? "unit" : "units"}
-                {o.note ? " · has a note" : ""}
               </div>
+              {o.note && (
+                <div className="mt-1 flex max-w-full items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">
+                  <HiOutlineAnnotation className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{o.note}</span>
+                </div>
+              )}
             </div>
           </Tooltip>
         );
@@ -153,9 +164,14 @@ const Ordertable = ({
           >
             {dayLabel(o.deliveryDate)}
           </span>
-          <span className="flex items-center gap-1 whitespace-nowrap text-xs text-slate-500">
+          <span
+            className={`flex items-center gap-1 whitespace-nowrap text-xs ${
+              isLate(o) ? "font-semibold text-orange-700" : "text-slate-500"
+            }`}
+          >
             <HiOutlineClock className="h-3.5 w-3.5" />
             {o.slot ?? "Any time"}
+            {isLate(o) && " · slot ended"}
           </span>
         </div>
       ),
@@ -176,11 +192,14 @@ const Ordertable = ({
     {
       title: "Status",
       key: "status",
-      align: "center",
       width: 130,
       render: (_, o) => {
         const badge = (
-          <Orderstatusbadge status={o.status} overdue={isOverdue(o)} />
+          <Orderstatusbadge
+            status={o.status}
+            overdue={isOverdue(o)}
+            late={isLate(o)}
+          />
         );
         // a cancelled order explains itself on hover
         return o.status === "CANCELLED" && o.cancelReason ? (
@@ -205,6 +224,16 @@ const Ordertable = ({
               {o.bill.invoiceNo}
             </div>
           </div>
+        ) : o.status === "PENDING" ? (
+          <Tooltip title="Bill it now: stock goes down, the amount is added to the customer's account">
+            <button
+              type="button"
+              onClick={() => onDeliver(o)}
+              className="whitespace-nowrap rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+            >
+              ✓ Deliver
+            </button>
+          </Tooltip>
         ) : (
           <span className="text-slate-300">—</span>
         ),
@@ -215,7 +244,12 @@ const Ordertable = ({
       width: 56,
       align: "center",
       render: (_, o) => (
-        <Orderactionsmenu order={o} onEdit={onEdit} onCancel={onCancel} />
+        <Orderactionsmenu
+          order={o}
+          onEdit={onEdit}
+          onCancel={onCancel}
+          onDeliver={onDeliver}
+        />
       ),
     },
   ];
@@ -227,7 +261,15 @@ const Ordertable = ({
       dataSource={orders}
       loading={loading}
       scroll={{ x: 1100 }}
-      rowClassName={(o) => (isOverdue(o) ? "bg-red-50/40" : "")}
+      rowClassName={(o) =>
+        isOverdue(o)
+          ? "bg-red-50/40"
+          : isLate(o)
+          ? "bg-orange-50/40"
+          : o.status === "CANCELLED"
+          ? "opacity-60"
+          : ""
+      }
       pagination={{
         current: page,
         pageSize,

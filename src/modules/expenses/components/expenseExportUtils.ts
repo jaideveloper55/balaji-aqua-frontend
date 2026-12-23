@@ -1,7 +1,14 @@
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
 import * as XLSX from "xlsx";
 import dayjs from "dayjs";
+import {
+  downloadReportPdf,
+  fmtMoney,
+  fmtNumber,
+  plural,
+  reportSection,
+  type ReportOptions,
+  type Tone,
+} from "../../../lib/pdf/reportPdf";
 import {
   getExpensesApi,
   getCategoriesApi,
@@ -12,11 +19,6 @@ import {
 // ─────────────────────────────────────────────────────────────────────────────
 // HELPERS
 // ─────────────────────────────────────────────────────────────────────────────
-const inr = (n: number) =>
-  new Intl.NumberFormat("en-IN", {
-    maximumFractionDigits: 0,
-  }).format(Number(n ?? 0));
-
 const fmtDate = (d: string | Date) => dayjs(d).format("DD MMM YYYY");
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -76,211 +78,158 @@ async function fetchReportData(params: ExportParams) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// PDF EXPORT
+// PDF EXPORT — shared report layout (src/lib/pdf/reportPdf.ts)
 // ─────────────────────────────────────────────────────────────────────────────
-function exportPDF(data: any[], params: ExportParams) {
-  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+type Row = Record<string, unknown>;
+const num = (v: unknown) => Number(v ?? 0) || 0;
+const str = (v: unknown) => (v == null || v === "" ? "-" : String(v));
+const titleCase = (v: unknown) =>
+  str(v) === "-" ? "-" : str(v).toLowerCase().replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+const statusTone = (v: unknown): Tone => {
+  const s = str(v).toUpperCase();
+  if (["PAID", "APPROVED", "COMPLETED", "ACTIVE"].includes(s)) return "success";
+  if (["PENDING", "PARTIAL", "DRAFT"].includes(s)) return "warning";
+  if (["REJECTED", "CANCELLED", "OVERDUE", "INACTIVE"].includes(s)) return "danger";
+  return "neutral";
+};
 
-  // ── Header ──────────────────────────────────────────────────────────────
-  doc.setFontSize(18);
-  doc.setTextColor(15, 23, 42);
-  doc.setFont("helvetica", "bold");
-  doc.text(params.companyName, 14, 15);
-
-  doc.setFontSize(10);
-  doc.setTextColor(100, 116, 139);
-  doc.setFont("helvetica", "normal");
-  doc.text("ERP Dashboard — Expense Report", 14, 21);
-
-  // Report title
-  const reportLabels: Record<ReportType, string> = {
-    expense_summary: "Expense Summary Report",
-    category_report: "Category Report",
-    vendor_report: "Vendor Report",
-    petty_cash: "Petty Cash Log",
+function expensePdfOptions(data: Row[], params: ExportParams): ReportOptions {
+  const period = `${fmtDate(params.fromDate)} to ${fmtDate(params.toDate)}`;
+  const base = {
+    company: params.companyName,
+    documentLabel: "Expense report",
+    fileName: `${params.reportType}_${dayjs(params.fromDate).format("YYYYMMDD")}_${dayjs(params.toDate).format("YYYYMMDD")}`,
   };
-  doc.setFontSize(14);
-  doc.setTextColor(225, 29, 72);
-  doc.setFont("helvetica", "bold");
-  doc.text(reportLabels[params.reportType], 14, 32);
-
-  // Date range
-  doc.setFontSize(10);
-  doc.setTextColor(100, 116, 139);
-  doc.setFont("helvetica", "normal");
-  doc.text(`${fmtDate(params.fromDate)} — ${fmtDate(params.toDate)}`, 14, 38);
-  doc.text(
-    `Generated: ${dayjs().format("DD MMM YYYY, HH:mm")}`,
-    doc.internal.pageSize.width - 14,
-    38,
-    { align: "right" }
-  );
-
-  // ── Table columns/rows based on report type ─────────────────────────────
-  let head: string[][] = [];
-  let body: any[][] = [];
-  let footTotal = 0;
 
   switch (params.reportType) {
-    case "expense_summary":
-      head = [
-        [
-          "Date",
-          "Expense No",
-          "Vendor",
-          "Description",
-          "Category",
-          "Payment",
-          "Status",
-          "GST",
-          "Amount",
+    case "expense_summary": {
+      const total = data.reduce((s, e) => s + num(e.amount), 0);
+      const gst = data.reduce((s, e) => s + num(e.gstAmount), 0);
+      const categories = new Set(data.map((e) => str(e.categoryName)));
+      return {
+        ...base,
+        title: "Expense summary",
+        subtitle: `Period: ${period}  ·  ${plural(data.length, "expense")}  ·  amounts in Rs.`,
+        kpis: [
+          { label: "Total spent", value: fmtMoney(total), tone: "danger" },
+          { label: "Expenses", value: fmtNumber(data.length) },
+          { label: "GST paid", value: fmtMoney(gst) },
+          { label: "Categories", value: fmtNumber(categories.size) },
+          { label: "Average expense", value: fmtMoney(data.length ? Math.round(total / data.length) : 0) },
         ],
-      ];
-      body = data.map((e) => {
-        footTotal += Number(e.amount ?? 0);
-        return [
-          fmtDate(e.date),
-          e.expenseNo,
-          e.vendorName,
-          e.description,
-          e.categoryName,
-          e.paymentMode,
-          e.status,
-          `₹${inr(Number(e.gstAmount ?? 0))}`,
-          `₹${inr(Number(e.amount ?? 0))}`,
-        ];
-      });
-      break;
+        sections: [reportSection<Row>({
+          columns: [
+            { key: "date", header: "Date", width: 28, value: (e) => fmtDate(e.date as string), sub: (e) => str(e.expenseNo) },
+            { key: "vendor", header: "Vendor", width: 40, align: "left", value: (e) => str(e.vendorName) },
+            { key: "desc", header: "Description", width: 58, align: "left", muted: true, value: (e) => str(e.description) },
+            { key: "category", header: "Category", width: 34, value: (e) => str(e.categoryName) },
+            { key: "mode", header: "Payment", width: 26, value: (e) => titleCase(e.paymentMode) },
+            { key: "status", header: "Status", width: 24, bold: true, value: (e) => titleCase(e.status), tone: (e) => statusTone(e.status) },
+            { key: "gst", header: "GST", width: 22, muted: true, value: (e) => fmtNumber(num(e.gstAmount)) },
+            { key: "amount", header: "Amount", width: 28, bold: true, value: (e) => fmtNumber(num(e.amount)), tone: () => "ink" },
+          ],
+          rows: data,
+          total: { label: `Total  ·  ${plural(data.length, "expense")}`, values: { gst: fmtMoney(gst), amount: fmtMoney(total) } },
+        })],
+      };
+    }
 
-    case "category_report":
-      head = [
-        ["Category", "Budget", "Spent", "Remaining", "% Used", "Transactions"],
-      ];
-      body = data.map((c: any) => {
-        footTotal += Number(c.spentThisMonth ?? 0);
-        return [
-          c.name,
-          `₹${inr(Number(c.monthlyBudget ?? 0))}`,
-          `₹${inr(Number(c.spentThisMonth ?? 0))}`,
-          `₹${inr(Number(c.budgetRemaining ?? 0))}`,
-          `${c.percentUsed ?? 0}%`,
-          c.transactions ?? 0,
-        ];
-      });
-      break;
-
-    case "vendor_report":
-      head = [
-        [
-          "Vendor",
-          "Category",
-          "Phone",
-          "GSTIN",
-          "Paid YTD",
-          "Outstanding",
-          "Transactions",
+    case "category_report": {
+      const budget = data.reduce((s, c) => s + num(c.monthlyBudget), 0);
+      const spent = data.reduce((s, c) => s + num(c.spentThisMonth), 0);
+      const over = data.filter((c) => num(c.percentUsed) > 100).length;
+      return {
+        ...base,
+        title: "Expense categories",
+        subtitle: `This month's budget vs. spend  ·  ${plural(data.length, "category", "categories")}  ·  amounts in Rs.`,
+        kpis: [
+          { label: "Total budget", value: fmtMoney(budget) },
+          { label: "Spent", value: fmtMoney(spent), tone: spent > budget && budget > 0 ? "danger" : undefined },
+          { label: "Remaining", value: fmtMoney(budget - spent), tone: budget - spent < 0 ? "danger" : "success" },
+          { label: "Over budget", value: fmtNumber(over), tone: over ? "danger" : undefined },
         ],
-      ];
-      body = data.map((v: any) => {
-        footTotal += Number(v.totalPaidYTD ?? 0);
-        return [
-          v.name,
-          v.category,
-          v.phone,
-          v.gstin ?? "—",
-          `₹${inr(Number(v.totalPaidYTD ?? 0))}`,
-          `₹${inr(Number(v.openingOutstanding ?? 0))}`,
-          v.transactions ?? 0,
-        ];
-      });
-      break;
+        sections: [reportSection<Row>({
+          columns: [
+            { key: "name", header: "Category", width: 70, value: (c) => str(c.name) },
+            { key: "budget", header: "Budget", width: 38, value: (c) => fmtNumber(num(c.monthlyBudget)) },
+            { key: "spent", header: "Spent", width: 38, bold: true, value: (c) => fmtNumber(num(c.spentThisMonth)), tone: () => "ink" },
+            { key: "left", header: "Remaining", width: 38, value: (c) => fmtNumber(num(c.budgetRemaining)), tone: (c) => (num(c.budgetRemaining) < 0 ? "danger" : undefined) },
+            {
+              key: "used", header: "% Used", width: 30, bold: true, value: (c) => `${num(c.percentUsed)}%`,
+              tone: (c) => (num(c.percentUsed) > 100 ? "danger" : num(c.percentUsed) >= 80 ? "warning" : "success"),
+            },
+            { key: "txns", header: "Transactions", width: 31, muted: true, value: (c) => fmtNumber(num(c.transactions)) },
+          ],
+          rows: data,
+          total: { label: "Total", values: { budget: fmtMoney(budget), spent: fmtMoney(spent), left: fmtMoney(budget - spent) } },
+        })],
+      };
+    }
 
-    case "petty_cash":
-      head = [
-        [
-          "Date",
-          "Txn No",
-          "Direction",
-          "Description",
-          "Handled By",
-          "Amount",
-          "Balance After",
+    case "vendor_report": {
+      const paid = data.reduce((s, v) => s + num(v.totalPaidYTD), 0);
+      const due = data.reduce((s, v) => s + num(v.openingOutstanding), 0);
+      return {
+        ...base,
+        title: "Vendor report",
+        subtitle: `${plural(data.length, "vendor")}  ·  paid this year and still outstanding  ·  amounts in Rs.`,
+        kpis: [
+          { label: "Vendors", value: fmtNumber(data.length) },
+          { label: "Paid this year", value: fmtMoney(paid), tone: "success" },
+          { label: "Outstanding", value: fmtMoney(due), tone: due > 0 ? "danger" : undefined },
+          { label: "With dues", value: fmtNumber(data.filter((v) => num(v.openingOutstanding) > 0).length) },
         ],
-      ];
-      body = data.map((t: any) => {
-        const sign = t.direction === "IN" ? "+" : "−";
-        footTotal +=
-          t.direction === "IN" ? Number(t.amount) : -Number(t.amount);
-        return [
-          dayjs(t.txnDate).format("DD MMM, HH:mm"),
-          t.txnNo,
-          t.direction,
-          t.description,
-          t.handledByName ?? "—",
-          `${sign} ₹${inr(Number(t.amount))}`,
-          `₹${inr(Number(t.balanceAfter))}`,
-        ];
-      });
-      break;
+        sections: [reportSection<Row>({
+          columns: [
+            { key: "name", header: "Vendor", width: 62, value: (v) => str(v.name), sub: (v) => (v.gstin ? `GSTIN ${str(v.gstin)}` : "") },
+            { key: "category", header: "Category", width: 40, muted: true, value: (v) => str(v.category) },
+            { key: "phone", header: "Phone", width: 36, value: (v) => str(v.phone) },
+            { key: "paid", header: "Paid YTD", width: 38, bold: true, value: (v) => fmtNumber(num(v.totalPaidYTD)), tone: () => "ink" },
+            { key: "due", header: "Outstanding", width: 38, bold: true, value: (v) => fmtNumber(num(v.openingOutstanding)), tone: (v) => (num(v.openingOutstanding) > 0 ? "danger" : "muted") },
+            { key: "txns", header: "Transactions", width: 31, muted: true, value: (v) => fmtNumber(num(v.transactions)) },
+          ],
+          rows: data,
+          total: { label: `Total  ·  ${plural(data.length, "vendor")}`, values: { paid: fmtMoney(paid), due: fmtMoney(due) } },
+        })],
+      };
+    }
+
+    case "petty_cash": {
+      const cashIn = data.filter((t) => t.direction === "IN").reduce((s, t) => s + num(t.amount), 0);
+      const cashOut = data.filter((t) => t.direction !== "IN").reduce((s, t) => s + num(t.amount), 0);
+      const closing = data.length ? num(data[0].balanceAfter) : 0;
+      return {
+        ...base,
+        title: "Petty cash log",
+        subtitle: `${plural(data.length, "transaction")}  ·  amounts in Rs.`,
+        kpis: [
+          { label: "Cash in", value: fmtMoney(cashIn), tone: "success" },
+          { label: "Cash out", value: fmtMoney(cashOut), tone: "danger" },
+          { label: "Net", value: fmtMoney(cashIn - cashOut), tone: cashIn - cashOut < 0 ? "danger" : "success" },
+          { label: "Latest balance", value: fmtMoney(closing) },
+        ],
+        sections: [reportSection<Row>({
+          columns: [
+            { key: "date", header: "Date", width: 32, value: (t) => dayjs(t.txnDate as string).format("DD MMM YYYY"), sub: (t) => dayjs(t.txnDate as string).format("h:mm a") },
+            { key: "no", header: "Txn no", width: 32, muted: true, value: (t) => str(t.txnNo) },
+            { key: "desc", header: "Description", width: 70, align: "left", value: (t) => str(t.description) },
+            { key: "by", header: "Handled by", width: 36, muted: true, value: (t) => str(t.handledByName) },
+            {
+              key: "amount", header: "Amount", width: 34, bold: true,
+              value: (t) => `${t.direction === "IN" ? "+" : "-"} ${fmtNumber(num(t.amount))}`,
+              tone: (t) => (t.direction === "IN" ? "success" : "danger"),
+            },
+            { key: "balance", header: "Balance after", width: 34, value: (t) => fmtNumber(num(t.balanceAfter)), tone: () => "ink" },
+          ],
+          rows: data,
+          total: { label: "Net movement", values: { amount: fmtMoney(cashIn - cashOut) } },
+        })],
+      };
+    }
   }
-
-  // ── Draw table ──────────────────────────────────────────────────────────
-  autoTable(doc, {
-    head,
-    body,
-    startY: 44,
-    theme: "striped",
-    headStyles: {
-      fillColor: [225, 29, 72], // rose-600
-      textColor: [255, 255, 255],
-      fontStyle: "bold",
-      fontSize: 9,
-    },
-    bodyStyles: {
-      fontSize: 8,
-      cellPadding: 2,
-    },
-    alternateRowStyles: {
-      fillColor: [248, 250, 252], // slate-50
-    },
-    foot: [
-      Array(head[0].length - 1)
-        .fill("")
-        .concat([`Total: ₹${inr(footTotal)}`]),
-    ],
-    footStyles: {
-      fillColor: [15, 23, 42], // slate-900
-      textColor: [255, 255, 255],
-      fontStyle: "bold",
-      halign: "right",
-    },
-    margin: { left: 14, right: 14 },
-    didDrawPage: (data) => {
-      // Footer on every page
-      const pageCount = doc.getNumberOfPages();
-      const currentPage = data.pageNumber;
-      doc.setFontSize(8);
-      doc.setTextColor(148, 163, 184);
-      doc.text(
-        `Page ${currentPage} of ${pageCount}`,
-        doc.internal.pageSize.width / 2,
-        doc.internal.pageSize.height - 8,
-        { align: "center" }
-      );
-      doc.text(
-        "Generated by Balaji Aqua ERP",
-        14,
-        doc.internal.pageSize.height - 8
-      );
-    },
-  });
-
-  // ── Save file ───────────────────────────────────────────────────────────
-  const filename = `${params.reportType}_${dayjs(params.fromDate).format(
-    "YYYYMMDD"
-  )}_${dayjs(params.toDate).format("YYYYMMDD")}.pdf`;
-  doc.save(filename);
 }
+
+const exportPDF = (data: Row[], params: ExportParams) => downloadReportPdf(expensePdfOptions(data, params));
 
 // ─────────────────────────────────────────────────────────────────────────────
 // EXCEL EXPORT
@@ -383,7 +332,7 @@ export async function exportExpenseReport(params: ExportParams) {
   }
 
   if (params.format === "pdf") {
-    exportPDF(data, params);
+    await exportPDF(data as Row[], params);
   } else {
     exportExcel(data, params);
   }

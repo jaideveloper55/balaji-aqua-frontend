@@ -5,8 +5,6 @@ export type ReportTab =
   | "sales"
   | "delivery"
   | "customers"
-  | "jars"
-  | "workforce"
   | "financial";
 
 /* ---------- Revenue ---------- */
@@ -45,40 +43,6 @@ export interface DeliveryStat {
   color: string;
 }
 
-export interface DriverPerformance {
-  id: string;
-  name: string;
-  deliveries: number;
-  successRate: number;
-  avgTime: number; // minutes
-  rating: number;
-}
-
-/* ---------- Jar / Can (matches Jar Tracking module) ---------- */
-export interface JarMovement {
-  date: string;
-  issued: number;
-  returned: number;
-  damaged: number;
-}
-
-export interface JarBalance {
-  total: number;
-  withCustomers: number;
-  inPlant: number;
-  damaged: number;
-  lostMissing: number;
-}
-
-/* ---------- Workforce (matches Attendance + Salary) ---------- */
-export interface WorkforceMetric {
-  date: string;
-  present: number;
-  absent: number;
-  late: number;
-  onLeave: number;
-}
-
 /* ---------- Financial ---------- */
 export interface FinancialBreakdown {
   category: string;
@@ -92,7 +56,6 @@ export interface FinancialBreakdown {
 export interface KPIData {
   current: number;
   prev: number;
-  spark: number[];
 }
 
 export interface ReportsKPIs {
@@ -101,5 +64,4 @@ export interface ReportsKPIs {
   customers: KPIData;
   profit: KPIData;
   deliveries: KPIData;
-  jarBalance: KPIData;
 }

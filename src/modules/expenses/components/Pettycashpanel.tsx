@@ -114,7 +114,7 @@ const PettyCashPanel = () => {
     onError: (err: any) => {
       errorNotification(
         "Failed to Add Cash",
-        err?.response?.data?.message ?? "Could not add cash"
+        err?.message ?? "Could not add cash"
       );
     },
   });
@@ -136,7 +136,7 @@ const PettyCashPanel = () => {
     onError: (err: any) => {
       errorNotification(
         "Insufficient Balance",
-        err?.response?.data?.message ?? "Could not record expense"
+        err?.message ?? "Could not record expense"
       );
     },
   });
@@ -157,7 +157,7 @@ const PettyCashPanel = () => {
     onError: (err: any) => {
       errorNotification(
         "Reconcile Failed",
-        err?.response?.data?.message ?? "Could not reconcile"
+        err?.message ?? "Could not reconcile"
       );
     },
   });

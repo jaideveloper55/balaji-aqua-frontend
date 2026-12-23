@@ -5,6 +5,8 @@ export interface OrderItem {
   name: string;
   unit: string;
   qty: number;
+  unitPrice?: number; // the customer's rate when the order was booked
+  lineTotal?: number;
 }
 
 export interface OrderCustomer {
@@ -24,6 +26,7 @@ export interface OrderBill {
   id: string;
   invoiceNo: string;
   amount: number; // rupees
+  balanceDue?: number; // still unpaid on this bill
 }
 
 export interface Order {
@@ -42,8 +45,14 @@ export interface Order {
   itemsSummary: string; // "10 × 20L Water Can +1 more" (ready to show)
   cancelReason: string | null;
   deliveredAt: string | null;
+  /** True while this pending order holds its units in stock (they are not "available" to others). */
+  stockReserved?: boolean;
   bill: OrderBill | null;
   createdAt: string; // ISO date-time
+  // Extra fields the API sends
+  estimatedTotal?: number; // sum of booked prices
+  isOverdue?: boolean;
+  isLate?: boolean;
 }
 
 /** Numbers on the status tabs. */
@@ -61,9 +70,11 @@ export interface OrderStats {
     pending: number;
     delivered: number;
     cancelled: number;
+    late: number; // PENDING today and the time slot has already ended
+    unassigned: number; // PENDING today and no delivery boy yet
   };
   overdue: number; // PENDING and the delivery day has passed
-  unassigned: number; // PENDING and no delivery boy yet
+  unassignedOtherDays: number; // PENDING, no delivery boy, on any day but today
 }
 
 export interface DeliveryBoy {
@@ -78,6 +89,8 @@ export interface OrderFilters {
   status?: OrderStatus;
   assignedToId?: string;
   unassigned?: boolean;
+  /** Only orders that need action now: overdue (earlier day) or late (today's slot has ended). */
+  needsAction?: boolean;
   dateFrom?: string;
   dateTo?: string;
   page: number;
@@ -105,7 +118,7 @@ export interface OrderProductOption {
   unitPrice: number; // what this customer pays (== basePrice unless they have a special rate)
   isSpecialRate: boolean;
   stock: number;
-  isReturnable: boolean;
+  isReturnable?: boolean;
 }
 
 /** Everything react-hook-form keeps while the modal is open. */
@@ -130,4 +143,35 @@ export interface OrderPayload {
   slotTo: string | null;
   assignedToId: string | null; // null = nobody yet
   note: string | null;
+}
+
+// ─── API shapes ──────────────────────────────────────────────────────────────────────────────────
+
+/** GET /delivery-orders */
+export interface OrderListResponse {
+  data: Order[];
+  pagination: { page: number; limit: number; total: number; totalPages: number };
+  counts: OrderCounts; // ignore the status filter, for the tabs
+}
+
+/** GET /delivery-orders/options */
+export interface DeliveryOptions {
+  boys: DeliveryBoy[];
+  products: OrderProductOption[];
+}
+
+/** POST /delivery-orders/:id/deliver. Leave `items` out to bill exactly what was ordered. */
+export interface DeliverOrderPayload {
+  items?: { productId: string; quantity: number }[];
+  gstEnabled?: boolean;
+}
+
+export interface CancelOrderPayload {
+  reason: string;
+}
+
+/** What the backend sends when a request fails (via the axios interceptor). */
+export interface ApiError {
+  message?: string | string[];
+  statusCode?: number;
 }

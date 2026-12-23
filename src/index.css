@@ -49,10 +49,9 @@ body {
 
   #thermal-receipt,
   #gate-pass {
-    width: 72mm;
+    width: 72mm !important;
     margin: 0 auto !important;
     padding: 0 3mm !important;
-    font-weight: 600 !important;
     color: #000 !important;
   }
 
@@ -62,10 +61,20 @@ body {
     padding-top: 0 !important;
   }
 
-  #thermal-receipt *,
-  #gate-pass * {
-    font-weight: 600 !important;
-    color: #000 !important;
+  /* Keep black bands/borders even when "Background graphics" is off */
+  #print-area,
+  #print-area * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  #print-area .tp-invert {
+    background-color: #000 !important;
+  }
+
+  #print-area .tp-invert,
+  #print-area .tp-invert * {
+    color: #fff !important;
   }
 
   .tear-line {
@@ -103,3 +112,19 @@ body {
 
 
 
+
+/* ── Login page motion ── */
+@keyframes login-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes login-shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-5px); }
+  40%, 80% { transform: translateX(5px); }
+}
+.login-rise { animation: login-rise 0.45s ease-out both; }
+.login-shake { animation: login-shake 0.4s ease-in-out; }
+@media (prefers-reduced-motion: reduce) {
+  .login-rise, .login-shake { animation: none; }
+}

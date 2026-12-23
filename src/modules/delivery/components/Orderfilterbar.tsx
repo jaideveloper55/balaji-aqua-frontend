@@ -76,8 +76,12 @@ const Orderfilterbar = ({
         const r = v.range as [Dayjs, Dayjs] | null | undefined; // watch() types dates as a deep-partial, so say what it really is
         onChange(
           r && r[0] && r[1]
-            ? { dateFrom: r[0].format(DAY), dateTo: r[1].format(DAY) }
-            : { dateFrom: undefined, dateTo: undefined }
+            ? {
+                dateFrom: r[0].format(DAY),
+                dateTo: r[1].format(DAY),
+                needsAction: undefined,
+              }
+            : { dateFrom: undefined, dateTo: undefined, needsAction: undefined }
         );
       }
     });
@@ -87,34 +91,49 @@ const Orderfilterbar = ({
   // ── quick date shortcuts ──────────────────────────────────────────────────────────────────────
   const today = todayIST();
   const tomorrow = addDays(today, 1);
-  const yesterday = addDays(today, -1);
-  const { dateFrom, dateTo } = filters;
+  const { dateFrom, dateTo, needsAction } = filters;
   const quick = [
     {
       key: "today",
       label: "Today",
-      active: dateFrom === today && dateTo === today,
-      apply: () => onChange({ dateFrom: today, dateTo: today }),
+      active: !needsAction && dateFrom === today && dateTo === today,
+      apply: () =>
+        onChange({ dateFrom: today, dateTo: today, needsAction: undefined }),
     },
     {
       key: "tomorrow",
       label: "Tomorrow",
-      active: dateFrom === tomorrow && dateTo === tomorrow,
-      apply: () => onChange({ dateFrom: tomorrow, dateTo: tomorrow }),
+      active: !needsAction && dateFrom === tomorrow && dateTo === tomorrow,
+      apply: () =>
+        onChange({
+          dateFrom: tomorrow,
+          dateTo: tomorrow,
+          needsAction: undefined,
+        }),
     },
     {
       key: "overdue",
-      label: "Overdue",
-      active: !dateFrom && dateTo === yesterday,
-      // "before today, and still pending" - so the tab is set too
+      label: "Overdue / Late",
+      active: !!needsAction,
+      // earlier days still pending + today's ended slots - so the Pending tab is set too
       apply: () =>
-        onChange({ dateFrom: undefined, dateTo: yesterday, status: "PENDING" }),
+        onChange({
+          dateFrom: undefined,
+          dateTo: undefined,
+          needsAction: true,
+          status: "PENDING",
+        }),
     },
     {
       key: "all",
       label: "All dates",
-      active: !dateFrom && !dateTo,
-      apply: () => onChange({ dateFrom: undefined, dateTo: undefined }),
+      active: !needsAction && !dateFrom && !dateTo,
+      apply: () =>
+        onChange({
+          dateFrom: undefined,
+          dateTo: undefined,
+          needsAction: undefined,
+        }),
     },
   ];
 
@@ -122,6 +141,7 @@ const Orderfilterbar = ({
     filters.search ||
     filters.assignedToId ||
     filters.unassigned ||
+    filters.needsAction ||
     filters.dateFrom ||
     filters.dateTo ||
     filters.status
@@ -188,8 +208,8 @@ const Orderfilterbar = ({
           </button>
         ))}
 
-        {/* Overdue has no "from" date, which the date range box can't show - so say it in words. */}
-        {!dateFrom && dateTo && dateTo !== yesterday && (
+        {/* A range with no "from" date, which the date range box can't show - so say it in words. */}
+        {!dateFrom && dateTo && (
           <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
             Up to {dayLabel(dateTo)}
           </span>

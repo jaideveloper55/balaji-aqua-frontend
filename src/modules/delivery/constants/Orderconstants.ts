@@ -50,9 +50,22 @@ export function dayLabel(day: string): string {
   return dayjs(day).format(sameYear ? "D MMM" : "D MMM YYYY");
 }
 
+/** The time in India right now as "HH:mm". */
+export const nowTimeIST = (): string =>
+  new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(11, 16);
+
 /** A PENDING order whose day has already passed - the ones that need attention. */
 export const isOverdue = (o: Pick<Order, "status" | "deliveryDate">): boolean =>
   o.status === "PENDING" && o.deliveryDate < todayIST();
+
+/** A PENDING order for today whose time slot has already ended - the customer is waiting. */
+export const isLate = (
+  o: Pick<Order, "status" | "deliveryDate" | "slotTo">
+): boolean =>
+  o.status === "PENDING" &&
+  o.deliveryDate === todayIST() &&
+  !!o.slotTo &&
+  o.slotTo <= nowTimeIST();
 
 // ─── Money & names ─────────────────────────────────────────────────────────────────────────────────
 export const formatINR = (v: number): string =>

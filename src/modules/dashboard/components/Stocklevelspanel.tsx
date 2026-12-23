@@ -45,8 +45,8 @@ const Stocklevelspanel: React.FC<Props> = ({ items }) => {
     <div className="bg-white rounded-2xl border border-slate-200 p-5">
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center">
-            <HiOutlineCube size={16} className="text-blue-600" />
+          <div className="w-8 h-8 rounded-lg bg-[var(--brand-soft)] flex items-center justify-center">
+            <HiOutlineCube size={16} className="text-[color:var(--brand-primary)]" />
           </div>
           <div>
             <h3 className="text-[14px] font-semibold text-slate-900">
@@ -59,12 +59,15 @@ const Stocklevelspanel: React.FC<Props> = ({ items }) => {
         </div>
         <button
           onClick={() => navigate("/admin/inventory")}
-          className="text-[12px] font-medium text-blue-600 hover:underline flex items-center gap-0.5"
+          className="text-[12px] font-semibold text-[color:var(--brand-primary)] hover:underline flex items-center gap-0.5"
         >
           Manage <HiChevronRight size={13} />
         </button>
       </div>
 
+      {items.length === 0 && (
+        <p className="text-center py-8 text-[13px] text-slate-400">No products to show yet.</p>
+      )}
       <div className="space-y-3">
         {items.map((s) => {
           const st = statusFor(s);

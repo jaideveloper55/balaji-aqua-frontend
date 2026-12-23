@@ -5,11 +5,14 @@ import { HiOutlineCreditCard } from "react-icons/hi";
 export interface PaymentModeData {
   cash: number;
   upi: number;
+  card: number;
   bank: number;
 }
 
 interface Props {
   data: PaymentModeData;
+  /** Readable period, e.g. "today" or "1 Dec – 7 Dec". */
+  periodLabel?: string;
 }
 
 const inr = (n: number) =>
@@ -17,7 +20,7 @@ const inr = (n: number) =>
     n ?? 0
   )}`;
 
-const Paymentmodepanel: React.FC<Props> = ({ data }) => {
+const Paymentmodepanel: React.FC<Props> = ({ data, periodLabel = "today" }) => {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -27,6 +30,7 @@ const Paymentmodepanel: React.FC<Props> = ({ data }) => {
     const modes = [
       { name: "Cash", value: data.cash, color: "#059669" },
       { name: "UPI", value: data.upi, color: "#2563eb" },
+      { name: "Card", value: data.card, color: "#d97706" },
       { name: "Bank", value: data.bank, color: "#7c3aed" },
     ];
 
@@ -35,7 +39,10 @@ const Paymentmodepanel: React.FC<Props> = ({ data }) => {
       tooltip: {
         trigger: "axis",
         axisPointer: { type: "shadow" },
-        formatter: (p: any) => `${p[0].name}<br/><b>${inr(p[0].value)}</b>`,
+        formatter: (p: unknown) => {
+          const [first] = p as { name: string; value: number }[];
+          return `${first.name}<br/><b>${inr(first.value)}</b>`;
+        },
       },
       xAxis: {
         type: "value",
@@ -61,7 +68,7 @@ const Paymentmodepanel: React.FC<Props> = ({ data }) => {
           label: {
             show: true,
             position: "right",
-            formatter: (p: any) => inr(p.value),
+            formatter: (p: unknown) => inr((p as { value: number }).value),
             fontSize: 11,
             color: "#475569",
             fontWeight: 600,
@@ -82,24 +89,30 @@ const Paymentmodepanel: React.FC<Props> = ({ data }) => {
     };
   }, [data]);
 
-  const total = data.cash + data.upi + data.bank;
+  const total = data.cash + data.upi + data.card + data.bank;
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 p-5">
       <div className="flex items-center gap-2.5 mb-2">
-        <div className="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center">
-          <HiOutlineCreditCard size={16} className="text-blue-600" />
+        <div className="w-8 h-8 rounded-lg bg-[var(--brand-soft)] flex items-center justify-center">
+          <HiOutlineCreditCard size={16} className="text-[color:var(--brand-primary)]" />
         </div>
         <div>
           <h3 className="text-[14px] font-semibold text-slate-900">
             Payment Mode Breakdown
           </h3>
           <p className="text-[12px] text-slate-500">
-            Today's collection · {inr(total)}
+            Collected {periodLabel} · {inr(total)}
           </p>
         </div>
       </div>
-      <div ref={ref} style={{ width: "100%", height: 180 }} />
+      {total > 0 ? (
+        <div ref={ref} style={{ width: "100%", height: 210 }} />
+      ) : (
+        <p className="h-[210px] flex items-center justify-center text-[13px] text-slate-400">
+          No payments received {periodLabel}.
+        </p>
+      )}
     </div>
   );
 };

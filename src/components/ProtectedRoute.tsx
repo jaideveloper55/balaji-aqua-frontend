@@ -6,10 +6,6 @@ import type { MenuKey } from "../modules/uam/types/Uam";
 interface ProtectedRouteProps {
   children?: ReactNode;
   allowedRoles?: Array<"SUPER_ADMIN" | "ADMIN" | "STAFF" | "DELIVERY_BOY">;
-  // If set, this route also requires the logged-in user's role to have
-  // this menuKey enabled (same RoleMenuPermission data SidebarNav reads).
-  // Mirrors the sidebar's own gate, so a hidden link and a blocked route
-  // are always the same decision — never one without the other.
   menuKey?: MenuKey;
 }
 

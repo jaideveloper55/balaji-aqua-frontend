@@ -107,7 +107,7 @@ const InventoryExportDrawer: React.FC<Props> = ({
       ? lowStockItems.length
       : movements.length;
 
-  const handleExport = () => {
+  const handleExport = async () => {
     if (recordCount === 0) {
       message.warning("Nothing to export for this report");
       return;
@@ -116,17 +116,14 @@ const InventoryExportDrawer: React.FC<Props> = ({
     setIsExporting(true);
     try {
       if (reportType === "stock") {
-        format === "pdf"
-          ? generateStockListPDF(stockItems)
-          : generateStockListCSV(stockItems);
+        if (format === "pdf") await generateStockListPDF(stockItems);
+        else generateStockListCSV(stockItems);
       } else if (reportType === "alerts") {
-        format === "pdf"
-          ? generateLowStockPDF(lowStockItems)
-          : generateLowStockCSV(lowStockItems);
+        if (format === "pdf") await generateLowStockPDF(lowStockItems);
+        else generateLowStockCSV(lowStockItems);
       } else {
-        format === "pdf"
-          ? generateMovementsPDF(movements)
-          : generateMovementsCSV(movements);
+        if (format === "pdf") await generateMovementsPDF(movements);
+        else generateMovementsCSV(movements);
       }
       message.success(`${currentReport.title} exported`);
       onClose();

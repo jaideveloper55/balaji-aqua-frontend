@@ -7,7 +7,7 @@ import {
   HiOutlineUsers,
 } from "react-icons/hi";
 import { HiDocumentArrowDown, HiTableCells } from "react-icons/hi2";
-import { getCustomersApi } from "../api/customers.api";
+import { getAllCustomersApi } from "../api/customers.api";
 import type { Customer } from "../types/Customer";
 import {
   ExportableCustomer,
@@ -34,10 +34,14 @@ const CustomerExportDrawer: React.FC<Props> = ({
   const hasSelection = selectedCustomers.length > 0;
 
   // Only fetch all customers when drawer is open AND no rows are pre-selected
-  const { data: rawData, isLoading } = useQuery({
+  const {
+    data: allCustomers,
+    isFetching,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["customers-for-export", open],
-    queryFn: () =>
-      getCustomersApi({ page: 1, limit: 500 }).then((res) => res.data),
+    queryFn: () => getAllCustomersApi(),
     enabled: open && !hasSelection,
     staleTime: 0,
     gcTime: 0,
@@ -46,12 +50,11 @@ const CustomerExportDrawer: React.FC<Props> = ({
   // Use selected rows if available, otherwise fall back to full fetch
   const customers: ExportableCustomer[] = hasSelection
     ? (selectedCustomers as ExportableCustomer[])
-    : Array.isArray(rawData)
-    ? rawData
-    : rawData?.data ?? [];
+    : ((allCustomers ?? []) as ExportableCustomer[]);
 
   const recordCount = customers.length;
-  const loading = !hasSelection && isLoading;
+  const loading = !hasSelection && isFetching;
+  const loadFailed = !hasSelection && isError && !isFetching;
 
   const handleExport = async () => {
     if (recordCount === 0) {
@@ -202,12 +205,16 @@ const CustomerExportDrawer: React.FC<Props> = ({
                 className={`font-semibold ${
                   loading
                     ? "text-gray-400"
-                    : recordCount === 0
+                    : loadFailed || recordCount === 0
                     ? "text-red-500"
                     : "text-gray-800"
                 }`}
               >
-                {loading ? "Loading..." : recordCount}
+                {loading
+                  ? "Loading..."
+                  : loadFailed
+                  ? "Failed to load"
+                  : recordCount}
               </span>
             </div>
             <div className="flex justify-between text-[12px]">
@@ -218,6 +225,20 @@ const CustomerExportDrawer: React.FC<Props> = ({
             </div>
           </div>
         </div>
+
+        {loadFailed && (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-red-100 bg-red-50 px-4 py-3">
+            <p className="text-[12px] text-red-600">
+              Could not load customers for export.
+            </p>
+            <button
+              onClick={() => refetch()}
+              className="text-[12px] font-semibold text-red-600 hover:underline shrink-0"
+            >
+              Try again
+            </button>
+          </div>
+        )}
 
         {/* Actions */}
         <div className="flex gap-2 pt-2">

@@ -88,7 +88,7 @@ const DashboardExportModal: React.FC<Props> = ({ open, onClose }) => {
             type="button"
             onClick={handleSubmit(onSubmit)}
             disabled={isExporting}
-            className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-semibold text-[14px] flex items-center justify-center gap-2"
+            className="w-full py-3 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] disabled:opacity-60 text-[color:var(--brand-on-primary)] font-semibold text-[14px] flex items-center justify-center gap-2"
           >
             <HiOutlineDownload size={16} />
             {isExporting ? "Exporting..." : "Export Report"}

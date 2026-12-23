@@ -65,3 +65,22 @@ export interface ProductionTrendPoint {
   cost: number; // rupees
   efficiency: number; // percentage
 }
+
+/** Values from the New Batch form, already validated. */
+export interface NewBatchInput {
+  batchNo: string;
+  date: string; // YYYY-MM-DD
+  product: string;
+  shift: ProductionShift;
+  operator: string;
+  targetUnits: number;
+  inputLitres: number;
+  estimatedCost: number;
+  remarks: string;
+}
+
+export interface BatchFilters {
+  search: string;
+  status: ProductionStatus | "";
+  shift: ProductionShift | "";
+}
