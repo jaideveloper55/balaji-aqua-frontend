@@ -8,6 +8,7 @@ import {
   BsClipboardData,
   BsWallet2,
   BsTruck,
+  BsGraphUp,
 } from "react-icons/bs";
 import type { MenuKey } from "../types/Uam";
 
@@ -64,6 +65,12 @@ export const MENU_KEY_META: Record<
   DELIVERY: {
     label: "Delivery Management",
     icon: BsTruck,
+    group: "Operations",
+  },
+
+  PRODUCTION: {
+    label: "Production Batches",
+    icon: BsGraphUp,
     group: "Operations",
   },
 };

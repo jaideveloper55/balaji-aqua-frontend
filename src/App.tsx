@@ -102,6 +102,19 @@ function App() {
             }
           />
 
+          {/* Same roles as the production API, plus the menu toggle. */}
+          <Route
+            path="production"
+            element={
+              <ProtectedRoute
+                allowedRoles={["SUPER_ADMIN", "ADMIN", "STAFF"]}
+                menuKey="PRODUCTION"
+              >
+                <ProductionPage />
+              </ProtectedRoute>
+            }
+          />
+
           <Route path="/admin/delivery" element={<DeliveryPage />} />
 
           {/* ── Hard role gate only, no menuKey — matches the sidebar's
@@ -124,7 +137,6 @@ function App() {
           <Route path="employees" element={<EmployeesPage />} />
           <Route path="attendance" element={<AttendancePage />} />
           <Route path="salary" element={<SalaryPage />} />
-          <Route path="production" element={<ProductionPage />} />
           {/* <Route path="reports" element={<ReportsPage />} /> */}
         </Route>
 

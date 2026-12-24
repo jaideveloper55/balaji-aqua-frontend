@@ -141,6 +141,7 @@ const waterPlantConfig: OrgConfig = {
       label: "Production Batches",
       href: "/admin/production",
       group: "Operations",
+      menuKey: "PRODUCTION",
       roles: ["SUPER_ADMIN", "ADMIN", "STAFF"], // same as the API
     },
     {
@@ -367,6 +368,7 @@ const beverageConfig: OrgConfig = {
       label: "Production Batches",
       href: "/admin/production",
       group: "Operations",
+      menuKey: "PRODUCTION",
       roles: ["SUPER_ADMIN", "ADMIN", "STAFF"], // same as the API
     },
     {

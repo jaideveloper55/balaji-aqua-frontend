@@ -48,7 +48,8 @@ export type MenuKey =
   | "EVENT_ORDERS"
   | "INVENTORY"
   | "EXPENSES"
-  | "DELIVERY";
+  | "DELIVERY"
+  | "PRODUCTION";
 
 export interface MenuPermission {
   menuKey: MenuKey;
