@@ -19,6 +19,7 @@ import {
 import type { LedgerEntry } from "../types/Customer";
 import { ENTRY_MAP } from "../constants/ledgerConstants";
 import { fmt, fmtDate } from "../../../utils/helpers";
+import { describeBalance } from "../utils/balance";
 import { generateInvoicePDF } from "../../../utils/generators";
 
 import InfoCard from "./ledger/InfoCard";
@@ -59,6 +60,7 @@ const InvoiceDrawer: React.FC<InvoiceDrawerProps> = ({
   const [activeTab, setActiveTab] = useState<"details" | "items">("items");
 
   const entryStyle = ENTRY_MAP[entry.entryType];
+  const balance = describeBalance(entry.balance);
   const isInvoice = entry.entryType === "INVOICE";
   const isPayment = entry.entryType === "PAYMENT";
 
@@ -378,7 +380,7 @@ const InvoiceDrawer: React.FC<InvoiceDrawerProps> = ({
         <InfoCard
           icon={HiOutlineReceiptTax}
           label="Balance After"
-          value={`₹${fmt(entry.balance)}`}
+          value={`${balance.amount} ${balance.label}`}
           mono
         />
       </div>
@@ -420,7 +422,7 @@ const InvoiceDrawer: React.FC<InvoiceDrawerProps> = ({
         <InfoCard
           icon={HiOutlineReceiptTax}
           label="Balance After"
-          value={`₹${fmt(entry.balance)}`}
+          value={`${balance.amount} ${balance.label}`}
           mono
         />
       </div>

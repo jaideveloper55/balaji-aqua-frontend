@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { Table } from "antd";
+import { Alert, Table } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -17,7 +17,7 @@ import {
 
 import CustomSelect from "../../../components/common/CustomSelect";
 import CustomDateRange from "../../../components/common/CustomDateRange";
-import { getLedgerApi } from "../api/ledger.api";
+import { getFullLedgerApi } from "../api/ledger.api";
 import { errorNotification } from "../../../components/common/Notification";
 
 import type {
@@ -33,6 +33,7 @@ import {
   ENTRY_MAP,
 } from "../constants/ledgerConstants";
 import { fmt, fmtDate } from "../../../utils/helpers";
+import { describeBalance } from "../utils/balance";
 
 import InvoiceDrawer from "./InvoiceDrawer";
 import ExportModal from "./ExportModal";
@@ -82,9 +83,7 @@ const LedgerTable: React.FC<LedgerTableProps> = ({ customerId }) => {
     useQuery<LedgerResponse>({
       queryKey: ["getLedger", { customerId, ...apiFilters }],
       queryFn: () =>
-        getLedgerApi(customerId!, { ...apiFilters, limit: 100 }).then(
-          (res) => res.data
-        ),
+        getFullLedgerApi(customerId!, apiFilters),
       enabled: !!customerId,
       refetchOnWindowFocus: false,
     });
@@ -128,8 +127,14 @@ const LedgerTable: React.FC<LedgerTableProps> = ({ customerId }) => {
     0
   );
 
-  const outstanding = totalDebit - totalCredit;
-  const baseOutstanding = totalBaseDebit - totalBaseCredit;
+  const isFiltered = filtered.length !== (data?.summary.totalEntries ?? 0);
+
+  // The saved balance, not a sum of the rows shown: filters must not change it.
+  const outstanding = data?.summary.outstanding ?? 0;
+  const balance = describeBalance(outstanding);
+  const openInvoiceDue = data?.summary.openInvoiceDue ?? 0;
+  const billsMissPayment = openInvoiceDue > Math.max(0, outstanding) + 0.01;
+  const openingBalance = data?.summary.openingBalance ?? 0;
 
   // ── Column Definitions ─────────────────────────────────────
   const columns: ColumnsType<LedgerEntry> = useMemo(() => {
@@ -139,6 +144,7 @@ const LedgerTable: React.FC<LedgerTableProps> = ({ customerId }) => {
         dataIndex: "entryDate",
         key: "entryDate",
         width: 100,
+        align: "center",
         defaultSortOrder: "descend" as const,
         sorter: (a, b) =>
           new Date(a.entryDate).getTime() - new Date(b.entryDate).getTime(),
@@ -172,7 +178,7 @@ const LedgerTable: React.FC<LedgerTableProps> = ({ customerId }) => {
         title: "Description",
         dataIndex: "description",
         key: "description",
-        align: "start",
+        align: "center",
         render: (text: string | null, record: LedgerEntry) => (
           <div className="flex items-center gap-2 ">
             <div className="min-w-0 flex-1">
@@ -189,11 +195,11 @@ const LedgerTable: React.FC<LedgerTableProps> = ({ customerId }) => {
         ),
       },
       {
-        title: showGST ? "Debit" : "Debit (Base)",
+        title: showGST ? "Billed" : "Billed (Base)",
         dataIndex: "debitAmount",
         key: "debitAmount",
         width: 110,
-        align: "right",
+        align: "center",
         sorter: (a, b) => a.debitAmount - b.debitAmount,
         render: (_: number, r: LedgerEntry) => {
           const baseAmount = r.debitAmount - (r.cgst + r.sgst + r.igst);
@@ -207,11 +213,11 @@ const LedgerTable: React.FC<LedgerTableProps> = ({ customerId }) => {
         },
       },
       {
-        title: showGST ? "Credit" : "Credit (Base)",
+        title: showGST ? "Paid" : "Paid (Base)",
         dataIndex: "creditAmount",
         key: "creditAmount",
         width: 110,
-        align: "right",
+        align: "center",
         sorter: (a, b) => a.creditAmount - b.creditAmount,
         render: (_: number, r: LedgerEntry) => {
           const baseAmount = r.creditAmount - (r.cgst + r.sgst + r.igst);
@@ -233,7 +239,7 @@ const LedgerTable: React.FC<LedgerTableProps> = ({ customerId }) => {
           dataIndex: "cgst",
           key: "cgst",
           width: 85,
-          align: "right",
+          align: "center",
           render: (v: number) =>
             v > 0 ? (
               <span className="text-[11px] text-slate-400 font-mono tabular-nums whitespace-nowrap">
@@ -248,7 +254,7 @@ const LedgerTable: React.FC<LedgerTableProps> = ({ customerId }) => {
           dataIndex: "sgst",
           key: "sgst",
           width: 85,
-          align: "right",
+          align: "center",
           render: (v: number) =>
             v > 0 ? (
               <span className="text-[11px] text-slate-400 font-mono tabular-nums whitespace-nowrap">
@@ -265,18 +271,26 @@ const LedgerTable: React.FC<LedgerTableProps> = ({ customerId }) => {
       title: "Balance",
       dataIndex: "balance",
       key: "balance",
-      width: 110,
-      align: "right",
+      width: 120,
+      align: "center",
       sorter: (a, b) => a.balance - b.balance,
-      render: (v: number) => (
-        <span
-          className={`text-xs font-bold font-mono tabular-nums whitespace-nowrap ${
-            v > 0 ? "text-slate-800" : "text-emerald-600"
-          }`}
-        >
-          ₹{fmt(v)}
-        </span>
-      ),
+      render: (v: number) => {
+        const b = describeBalance(v);
+        return (
+          <div className="flex flex-col items-center gap-0.5" title={b.hint}>
+            <span
+              className={`text-xs font-bold font-mono tabular-nums whitespace-nowrap ${b.text}`}
+            >
+              {b.amount}
+            </span>
+            <span
+              className={`px-1.5 rounded text-[10px] font-semibold ${b.badge}`}
+            >
+              {b.label}
+            </span>
+          </div>
+        );
+      },
     });
 
     return cols;
@@ -284,6 +298,25 @@ const LedgerTable: React.FC<LedgerTableProps> = ({ customerId }) => {
 
   return (
     <div className="flex flex-col gap-5 mx-auto">
+      {billsMissPayment && (
+        <Alert
+          type="warning"
+          showIcon
+          title="Bills and customer balance do not match"
+          description={
+            <>
+              Bills show <b>₹{fmt(openInvoiceDue)}</b> unpaid, but the customer
+              balance is{" "}
+              <b>
+                {balance.amount} {balance.label}
+              </b>
+              . Some payments may not be marked on their bills. Check before
+              collecting or refunding money.
+            </>
+          }
+        />
+      )}
+
       {/* Summary Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <CustomStatCard
@@ -291,21 +324,28 @@ const LedgerTable: React.FC<LedgerTableProps> = ({ customerId }) => {
           color="#ef4444"
           bg="#fef2f2"
           value={`₹${fmt(showGST ? totalDebit : totalBaseDebit)}`}
-          label={`Total Debit · ${showGST ? "incl. GST" : "excl. GST"}`}
+          label={`Total Billed · ${showGST ? "incl. GST" : "excl. GST"}`}
+          hint={isFiltered ? "For the entries shown" : undefined}
         />
         <CustomStatCard
           icon={<HiOutlineArrowSmDown size={22} />}
           color="#10b981"
           bg="#ecfdf5"
           value={`₹${fmt(showGST ? totalCredit : totalBaseCredit)}`}
-          label={`Total Credit · ${showGST ? "incl. GST" : "excl. GST"}`}
+          label="Total Paid"
+          hint={isFiltered ? "For the entries shown" : undefined}
         />
         <CustomStatCard
           icon={<HiOutlineCurrencyRupee size={22} />}
-          color="#f59e0b"
-          bg="#fffbeb"
-          value={`₹${fmt(showGST ? outstanding : baseOutstanding)}`}
-          label={`Outstanding · ${outstanding > 0 ? "Receivable" : "Settled"}`}
+          color={outstanding > 0 ? "#ef4444" : "#10b981"}
+          bg={outstanding > 0 ? "#fef2f2" : "#ecfdf5"}
+          value={balance.amount}
+          label={`Balance now · ${balance.label}`}
+          hint={
+            openingBalance > 0.009
+              ? `${balance.hint} · includes ₹${fmt(openingBalance)} opening balance`
+              : balance.hint
+          }
           alert={outstanding > 0}
         />
         <CustomStatCard
@@ -313,7 +353,7 @@ const LedgerTable: React.FC<LedgerTableProps> = ({ customerId }) => {
           color="var(--brand-primary)"
           bg="var(--brand-soft)"
           value={filtered.length}
-          label="Total Entries"
+          label={isFiltered ? "Entries shown" : "Total Entries"}
         />
       </div>
 
@@ -413,39 +453,45 @@ const LedgerTable: React.FC<LedgerTableProps> = ({ customerId }) => {
           summary={() => (
             <Table.Summary>
               <Table.Summary.Row className="bg-slate-50">
-                <Table.Summary.Cell index={0} colSpan={3}>
+                <Table.Summary.Cell index={0} colSpan={3} align="center">
                   <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
                     Total ({filtered.length} entries)
                   </span>
                 </Table.Summary.Cell>
-                <Table.Summary.Cell index={1} align="right">
+                <Table.Summary.Cell index={1} align="center">
                   <span className="text-xs font-bold text-red-500 font-mono tabular-nums">
                     ₹{fmt(showGST ? totalDebit : totalBaseDebit)}
                   </span>
                 </Table.Summary.Cell>
-                <Table.Summary.Cell index={2} align="right">
+                <Table.Summary.Cell index={2} align="center">
                   <span className="text-xs font-bold text-emerald-600 font-mono tabular-nums">
                     ₹{fmt(showGST ? totalCredit : totalBaseCredit)}
                   </span>
                 </Table.Summary.Cell>
                 {showGST && (
                   <>
-                    <Table.Summary.Cell index={3} align="right">
+                    <Table.Summary.Cell index={3} align="center">
                       <span className="text-[10px] font-bold text-slate-500 font-mono tabular-nums">
                         ₹{fmt(totalCGST)}
                       </span>
                     </Table.Summary.Cell>
-                    <Table.Summary.Cell index={4} align="right">
+                    <Table.Summary.Cell index={4} align="center">
                       <span className="text-[10px] font-bold text-slate-500 font-mono tabular-nums">
                         ₹{fmt(totalSGST)}
                       </span>
                     </Table.Summary.Cell>
                   </>
                 )}
-                <Table.Summary.Cell index={showGST ? 5 : 3} align="right">
-                  <span className="text-sm font-black text-slate-900 font-mono tabular-nums">
-                    ₹{fmt(showGST ? outstanding : baseOutstanding)}
-                  </span>
+                <Table.Summary.Cell index={showGST ? 5 : 3} align="center">
+                  {isFiltered ? (
+                    <span className="text-xs text-slate-300">—</span>
+                  ) : (
+                    <span
+                      className={`text-xs font-black font-mono tabular-nums whitespace-nowrap ${balance.text}`}
+                    >
+                      {balance.amount} {balance.label}
+                    </span>
+                  )}
                 </Table.Summary.Cell>
               </Table.Summary.Row>
             </Table.Summary>

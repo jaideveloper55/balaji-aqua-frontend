@@ -232,6 +232,9 @@ export interface LedgerSummary {
   totalDebit: number;
   totalCredit: number;
   outstanding: number;
+  openingBalance?: number;
+  /** Unpaid total of the customer's bills. Missing on older servers. */
+  openInvoiceDue?: number;
   totalEntries: number;
   totalCgst: number;
   totalSgst: number;

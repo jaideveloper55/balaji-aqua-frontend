@@ -23,7 +23,6 @@ import {
   TYPE_MAP,
   FREQ_MAP,
   PAY_MAP,
-  fmtCurrency,
   fmtShortDate,
   fmtDetailDate,
   fmtFullDate,
@@ -36,6 +35,7 @@ import {
 } from "../components/Customerdetailwidgets";
 import CustomStatCard from "../../../components/common/CustomStatCard";
 import type { CustomerDetail } from "../types/Customer";
+import { describeBalance } from "../utils/balance";
 
 interface CustomerDetailProps {
   customerId: string;
@@ -81,6 +81,7 @@ const CustomerDetailPage: React.FC<CustomerDetailProps> = ({
 
   const outstanding =
     customer.summary?.outstandingBalance ?? customer.outstandingBalance ?? 0;
+  const balance = describeBalance(outstanding);
 
   return (
     <div className="flex flex-col gap-6">
@@ -133,15 +134,11 @@ const CustomerDetailPage: React.FC<CustomerDetailProps> = ({
         />
         <CustomStatCard
           icon={<HiOutlineCurrencyRupee size={22} />}
-          label="Outstanding"
-          value={fmtCurrency(outstanding)}
+          label={`Balance · ${balance.label}`}
+          value={balance.amount}
           color={outstanding > 0 ? "#ef4444" : "#22c55e"}
           bg={outstanding > 0 ? "#ef444414" : "#22c55e14"}
-          tooltip={
-            outstanding > 0
-              ? "Amount pending collection"
-              : "No outstanding balance"
-          }
+          tooltip={balance.hint}
           alert={outstanding > 0}
         />
         <CustomStatCard
