@@ -49,7 +49,8 @@ export type MenuKey =
   | "INVENTORY"
   | "EXPENSES"
   | "DELIVERY"
-  | "PRODUCTION";
+  | "PRODUCTION"
+  | "JAR_TRACKING";
 
 export interface MenuPermission {
   menuKey: MenuKey;

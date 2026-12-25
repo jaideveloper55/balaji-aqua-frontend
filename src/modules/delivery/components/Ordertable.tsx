@@ -3,6 +3,7 @@ import type { ColumnsType } from "antd/es/table";
 import {
   HiOutlineAnnotation,
   HiOutlineClock,
+  HiOutlineExclamation,
   HiOutlineLocationMarker,
   HiOutlinePhone,
 } from "react-icons/hi";
@@ -204,6 +205,18 @@ const Ordertable = ({
         // a cancelled order explains itself on hover
         return o.status === "CANCELLED" && o.cancelReason ? (
           <Tooltip title={`Reason: ${o.cancelReason}`}>{badge}</Tooltip>
+        ) : o.failedAttempt ? (
+          <Tooltip
+            title={`Couldn't deliver: ${o.failedAttempt.reason} (${dayjs(o.failedAttempt.at).format("D MMM, h:mm A")})`}
+          >
+            <div>
+              {badge}
+              <div className="mt-1 flex items-start gap-1 text-[11px] font-medium text-red-700">
+                <HiOutlineExclamation className="h-3.5 w-3.5 shrink-0" />
+                <span className="line-clamp-2">{o.failedAttempt.reason}</span>
+              </div>
+            </div>
+          </Tooltip>
         ) : (
           badge
         );

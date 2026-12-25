@@ -15,9 +15,8 @@ import {
   BsCalendarEvent,
   BsShieldLock,
   BsGraphUp,
-  BsTruck,
-
 } from "react-icons/bs";
+import { TbBottle } from "react-icons/tb";
 import type { IconType } from "react-icons";
 import type { MenuKey } from "../modules/uam/types/Uam";
 
@@ -143,6 +142,15 @@ const waterPlantConfig: OrgConfig = {
       href: "/admin/production",
       group: "Operations",
       menuKey: "PRODUCTION",
+      roles: ["SUPER_ADMIN", "ADMIN", "STAFF"], 
+    },
+    {
+      id: "jar-tracking",
+      icon: TbBottle,
+      label: "Jar Tracking",
+      href: "/admin/jar-tracking",
+      group: "Operations",
+      menuKey: "JAR_TRACKING",
       roles: ["SUPER_ADMIN", "ADMIN", "STAFF"], // same as the API
     },
     {

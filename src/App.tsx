@@ -19,6 +19,7 @@ import ProductionPage from "./modules/production/pages/Productionpage";
 // import ReportsPage from "./modules/reports/pages/Reportspage"; // hidden until connected to real data
 import Dashboard from "./modules/dashboard/pages/DashboardPage";
 import UamPage from "./modules/uam/UamPage";
+import JarTrackingPage from "./modules/jar-tracking/pages/JarTrackingPage";
 import DeliveryPage from "./modules/delivery/pages/Deliverypage";
 
 function App() {
@@ -125,6 +126,19 @@ function App() {
             element={
               <ProtectedRoute allowedRoles={["SUPER_ADMIN"]}>
                 <UamPage />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Same roles as the jar tracking API, plus the menu toggle. */}
+          <Route
+            path="jar-tracking"
+            element={
+              <ProtectedRoute
+                allowedRoles={["SUPER_ADMIN", "ADMIN", "STAFF"]}
+                menuKey="JAR_TRACKING"
+              >
+                <JarTrackingPage />
               </ProtectedRoute>
             }
           />

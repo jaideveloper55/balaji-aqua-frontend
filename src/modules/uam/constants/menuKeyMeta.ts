@@ -10,6 +10,7 @@ import {
   BsTruck,
   BsGraphUp,
 } from "react-icons/bs";
+import { TbBottle } from "react-icons/tb";
 import type { MenuKey } from "../types/Uam";
 
 export const MENU_KEY_META: Record<
@@ -71,6 +72,12 @@ export const MENU_KEY_META: Record<
   PRODUCTION: {
     label: "Production Batches",
     icon: BsGraphUp,
+    group: "Operations",
+  },
+
+  JAR_TRACKING: {
+    label: "Jar Tracking",
+    icon: TbBottle,
     group: "Operations",
   },
 };

@@ -44,6 +44,8 @@ export interface Order {
   items: OrderItem[];
   itemsSummary: string; // "10 × 20L Water Can +1 more" (ready to show)
   cancelReason: string | null;
+  /** The delivery boy went but could not deliver. The order is still pending. */
+  failedAttempt: { reason: string; at: string } | null;
   deliveredAt: string | null;
   /** True while this pending order holds its units in stock (they are not "available" to others). */
   stockReserved?: boolean;
