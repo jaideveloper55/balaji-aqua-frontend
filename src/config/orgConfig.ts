@@ -15,6 +15,7 @@ import {
   BsCalendarEvent,
   BsShieldLock,
   BsGraphUp,
+  BsTruck,
 
 } from "react-icons/bs";
 import type { IconType } from "react-icons";
