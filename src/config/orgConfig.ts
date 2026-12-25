@@ -15,6 +15,7 @@ import {
   BsCalendarEvent,
   BsShieldLock,
   BsGraphUp,
+  BsTruck,
 } from "react-icons/bs";
 import { TbBottle } from "react-icons/tb";
 import type { IconType } from "react-icons";
@@ -169,14 +170,14 @@ const waterPlantConfig: OrgConfig = {
       group: "Billing",
       menuKey: "EVENT_ORDERS",
     },
-    // {
-    //   id: "delivery",
-    //   icon: BsTruck,
-    //   label: "Delivery Management",
-    //   href: "/admin/delivery",
-    //   group: "Operations",
-    //   menuKey: "DELIVERY",
-    // },
+    {
+      id: "delivery",
+      icon: BsTruck,
+      label: "Delivery Management",
+      href: "/admin/delivery",
+      group: "Operations",
+      menuKey: "DELIVERY",
+    },
 
     {
       id: "inventory",
