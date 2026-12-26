@@ -18,6 +18,7 @@ export interface ClosingCustomer extends ClosingTotals {
   customerName: string;
   customerCode: string | null;
   isWalkIn: boolean;
+  deliveryOrderNos?: string[];
 }
 
 export interface DayClosingResponse {
@@ -51,4 +52,5 @@ export interface ClosingCustomerView {
   previousOutstanding: number;
   newOutstanding: number;
   adjustments: number;
+  deliveryOrderNos?: string[];
 }

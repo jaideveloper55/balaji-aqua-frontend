@@ -21,12 +21,17 @@ import {
   getInitials,
 } from "../../utils/Helpers";
 import StatCard from "../StatCard";
+import DeliveryTag from "../DeliveryTag";
+import SourceFilter, { BillSource } from "../SourceFilter";
 import CustomSelect from "../../../../components/common/CustomSelect";
 import { Customer } from "../../types/billing";
 
 type SortKey = "risk" | "amount" | "days" | "lastPaid" | "newest";
 
 interface Props {
+  sourceFilter: BillSource;
+  onSourceFilterChange: (value: BillSource) => void;
+  isLoading?: boolean;
   customers: Customer[];
   totalOutstanding: number;
   highRiskCount: number;
@@ -73,6 +78,9 @@ const sendWhatsAppReminder = (customer: Customer) => {
 };
 
 const OutstandingTab: React.FC<Props> = ({
+  sourceFilter,
+  onSourceFilterChange,
+  isLoading,
   customers,
   totalOutstanding,
   highRiskCount,
@@ -129,6 +137,7 @@ const OutstandingTab: React.FC<Props> = ({
                 >
                   {c.type}
                 </Tag>
+                <DeliveryTag orderNos={c.deliveryOrderNos} />
               </div>
               <div className="text-[11px] text-gray-400 truncate">
                 {c.customerId} · {c.phone} · Last paid:{" "}
@@ -144,11 +153,21 @@ const OutstandingTab: React.FC<Props> = ({
       dataIndex: "outstanding",
       key: "outstanding",
       align: "center",
-      render: (amt: number) => (
-        <span className="text-[14px] font-bold text-red-600">
-          {formatCurrency(amt)}
-        </span>
-      ),
+      render: (amt: number, c) => {
+        const due = c.sourceDue ?? amt;
+        return (
+          <div>
+            <span className="text-[14px] font-bold text-red-600">
+              {formatCurrency(due)}
+            </span>
+            {due !== amt && (
+              <div className="text-[11px] text-gray-400">
+                of {formatCurrency(amt)} total
+              </div>
+            )}
+          </div>
+        );
+      },
     },
     {
       title: "Overdue",
@@ -234,6 +253,8 @@ const OutstandingTab: React.FC<Props> = ({
           Export
         </button>
       </div>
+
+      <SourceFilter value={sourceFilter} onChange={onSourceFilterChange} />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatCard
@@ -321,12 +342,14 @@ const OutstandingTab: React.FC<Props> = ({
         </div>
       </div>
 
-      {totalCount === 0 ? (
+      {totalCount === 0 && !isLoading ? (
         <div className="bg-white rounded-xl border border-gray-100 p-12 text-center">
           <HiOutlineCheckCircle className="w-12 h-12 text-emerald-300 mx-auto mb-3" />
           <p className="text-[14px] font-medium text-gray-700">All clear!</p>
           <p className="text-[12px] text-gray-400 mt-1">
-            No customers have outstanding dues.
+            {sourceFilter === "all"
+              ? "No customers have outstanding dues."
+              : `No ${sourceFilter === "DELIVERY" ? "delivery" : "counter"} dues found.`}
           </p>
         </div>
       ) : (
@@ -335,6 +358,7 @@ const OutstandingTab: React.FC<Props> = ({
             columns={columns}
             dataSource={customers}
             rowKey="id"
+            loading={isLoading}
             size="middle"
             locale={{
               emptyText: (

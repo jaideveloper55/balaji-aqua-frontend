@@ -3,6 +3,8 @@ import type { ColumnsType } from "antd/es/table";
 import {
   HiOutlineAnnotation,
   HiOutlineClock,
+  HiOutlineDesktopComputer,
+  HiOutlineDeviceMobile,
   HiOutlineExclamation,
   HiOutlineLocationMarker,
   HiOutlinePhone,
@@ -63,14 +65,14 @@ const Ordertable = ({
   onCreate,
   onClearFilters,
 }: Props) => {
-  // Widths add up to 1272px, so all columns fit on a 1440px screen.
+  // Widths add up to 1268px, so all columns fit on a 1440px screen.
   // Pinning keeps Deliver in view when the table is wider than the screen. On a phone it would cover the rows.
   const pinned = Grid.useBreakpoint().lg ? ("right" as const) : undefined;
   const columns: ColumnsType<Order> = [
     {
       title: "Order",
       key: "order",
-      width: 165,
+      width: 160,
       render: (_, o) => (
         <div className="flex flex-col items-center gap-1">
           <span className="w-fit whitespace-nowrap rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">
@@ -85,9 +87,33 @@ const Ordertable = ({
       ),
     },
     {
+      title: "Taken by",
+      key: "takenBy",
+      width: 115,
+      render: (_, o) => {
+        if (!o.takenBy) return <span className="text-slate-300">—</span>;
+        const fromApp = o.source === "APP";
+        const SourceIcon = fromApp ? HiOutlineDeviceMobile : HiOutlineDesktopComputer;
+        return (
+          <div className="min-w-0">
+            <div
+              title={o.takenBy.name}
+              className="truncate text-sm font-medium text-slate-800"
+            >
+              {o.takenBy.name}
+            </div>
+            <div className="mt-0.5 flex items-center justify-center gap-1 text-xs text-slate-500">
+              <SourceIcon className="h-3.5 w-3.5 shrink-0" />
+              {fromApp ? "Mobile app" : "Web"}
+            </div>
+          </div>
+        );
+      },
+    },
+    {
       title: "Customer",
       key: "customer",
-      width: 205,
+      width: 185,
       render: (_, o) => (
         <div className="flex items-center justify-center gap-3 text-left">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-sm font-bold text-white">
@@ -116,7 +142,7 @@ const Ordertable = ({
     {
       title: "Items",
       key: "items",
-      width: 125,
+      width: 105,
       render: (_, o) => {
         const units = o.items.reduce((sum, i) => sum + i.qty, 0);
         return (
@@ -159,7 +185,7 @@ const Ordertable = ({
     {
       title: "Delivery",
       key: "delivery",
-      width: 130,
+      width: 120,
       render: (_, o) => (
         <div className="flex flex-col items-center gap-1">
           <span
@@ -184,7 +210,7 @@ const Ordertable = ({
     {
       title: "Route",
       key: "route",
-      width: 140,
+      width: 100,
       render: (_, o) => <Routecell routes={o.routes} />,
     },
     {
@@ -206,7 +232,7 @@ const Ordertable = ({
     {
       title: "Status",
       key: "status",
-      width: 125,
+      width: 115,
       render: (_, o) => {
         const badge = (
           <Orderstatusbadge
@@ -239,7 +265,7 @@ const Ordertable = ({
       title: "Bill",
       key: "bill",
       fixed: pinned,
-      width: 120,
+      width: 112,
       render: (_, o) =>
         o.bill ? (
           <div>
@@ -268,7 +294,7 @@ const Ordertable = ({
       title: "",
       key: "actions",
       fixed: pinned,
-      width: 56,
+      width: 50,
       render: (_, o) => (
         <Orderactionsmenu
           order={o}

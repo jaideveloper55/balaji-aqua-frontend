@@ -61,6 +61,7 @@ export interface InvoiceFilters {
   limit?: number;
   status?: string;
   customerId?: string;
+  source?: "DELIVERY" | "COUNTER";
   dateFrom?: string;
   dateTo?: string;
   search?: string;
@@ -71,6 +72,7 @@ export interface PaymentFilters {
   limit?: number;
   paymentMode?: "CASH" | "UPI" | "BANK_TRANSFER" | "CREDIT";
   customerId?: string;
+  source?: "DELIVERY" | "COUNTER";
   dateFrom?: string;
   dateTo?: string;
   search?: string;
@@ -83,6 +85,7 @@ export interface UpdateInvoicePayload {
 
 export interface OutstandingFilters {
   risk?: "HIGH" | "MEDIUM" | "RECENT";
+  source?: "DELIVERY" | "COUNTER";
   search?: string;
   sortBy?: "risk" | "amount" | "days" | "lastPaid" | "newest";
   page?: number;
@@ -90,6 +93,7 @@ export interface OutstandingFilters {
 }
 
 export interface DailySummaryFilters {
+  source?: "DELIVERY" | "COUNTER";
   date?: string;
   dateFrom?: string;
   dateTo?: string;

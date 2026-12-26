@@ -9,6 +9,7 @@ import {
   HiOutlineOfficeBuilding,
   HiOutlineUserAdd,
   HiOutlineTrash,
+  HiOutlineKey,
 } from "react-icons/hi";
 import CustomPageHeader from "../../components/common/CustomPageHeader";
 import CustomSelect from "../../components/common/CustomSelect";
@@ -21,12 +22,14 @@ import {
 import ChangeRoleModal from "./components/Changerolemodal";
 import CreateUserModal from "./components/Createusermodal";
 import DeleteUserModal from "./components/Deleteusermodal";
+import ResetPasswordModal from "./components/Resetpasswordmodal";
 import {
   getUsersApi,
   createUserApi,
   updateUserRoleApi,
   updateUserStatusApi,
   deleteUserPermanentlyApi,
+  resetUserPasswordApi,
 } from "./api/uam.api";
 import type { CreateUserPayload, UamUser, UserRole } from "./types/Uam";
 import { useAuthStore } from "../../store/auth.store";
@@ -78,6 +81,8 @@ const initials = (first: string, last: string) =>
 const UamPage = () => {
   const queryClient = useQueryClient();
   const currentUserId = useAuthStore((s) => s.user?.id);
+  // The server lets only a Super Admin reset someone else's password
+  const canResetPasswords = useAuthStore((s) => s.user?.role === "SUPER_ADMIN");
 
   const { control, watch } = useForm({
     defaultValues: { search: "", roleFilter: "ALL" },
@@ -87,6 +92,7 @@ const UamPage = () => {
 
   const [editingUser, setEditingUser] = useState<UamUser | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [resetTarget, setResetTarget] = useState<UamUser | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<UamUser | null>(null);
 
   const {
@@ -140,6 +146,22 @@ const UamPage = () => {
     }
     return rows;
   }, [allUsers, roleFilter, search]);
+
+  // ── Reset password ──
+  const resetMutation = useMutation({
+    mutationFn: ({ id, password }: { id: string; password: string }) =>
+      resetUserPasswordApi(id, password),
+    onSuccess: () => {
+      successNotification("Password Reset", "They can sign in with it now.");
+      setResetTarget(null);
+      resetMutation.reset(); // don't keep the password in memory
+    },
+    onError: (err: any) =>
+      errorNotification(
+        "Reset Failed",
+        err?.message ?? "Could not reset the password"
+      ),
+  });
 
   // ── Create user ──
   const createMutation = useMutation({
@@ -297,7 +319,7 @@ const UamPage = () => {
     {
       title: "",
       key: "actions",
-      width: 110,
+      width: 140,
       align: "right",
       render: (_, u) => {
         const isSelf = u.id === currentUserId;
@@ -306,6 +328,18 @@ const UamPage = () => {
 
         return (
           <div className="flex items-center justify-end gap-1">
+            {canResetPasswords && !isSelf && (
+              <Tooltip title="Reset password">
+                <button
+                  onClick={() => setResetTarget(u)}
+                  aria-label={`Reset password for ${u.firstName} ${u.lastName}`}
+                  className="p-2 rounded-lg hover:bg-slate-100 transition-colors"
+                >
+                  <HiOutlineKey size={16} className="text-slate-500" />
+                </button>
+              </Tooltip>
+            )}
+
             <Tooltip title="Change role">
               <button
                 onClick={() => setEditingUser(u)}
@@ -420,6 +454,16 @@ const UamPage = () => {
         onCreated={(payload) => createMutation.mutate(payload)}
         existingUsers={allUsers}
         isSubmitting={createMutation.isPending}
+      />
+
+      <ResetPasswordModal
+        user={resetTarget}
+        isSaving={resetMutation.isPending}
+        onConfirm={(password) =>
+          resetTarget &&
+          resetMutation.mutate({ id: resetTarget.id, password })
+        }
+        onClose={() => setResetTarget(null)}
       />
 
       <DeleteUserModal

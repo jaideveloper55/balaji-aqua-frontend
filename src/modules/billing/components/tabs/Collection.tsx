@@ -27,6 +27,8 @@ import DayClosingReport, {
   DayClosingData,
   PettyCashRow,
 } from "../DayClosingReport";
+import DeliveryTag from "../DeliveryTag";
+import SourceFilter, { BillSource } from "../SourceFilter";
 import { useAuthStore } from "../../../../store/auth.store";
 import { useQuery } from "@tanstack/react-query";
 import { getDayClosingApi } from "../../api/billing.api";
@@ -79,6 +81,8 @@ interface Props {
   allPayments?: PaymentEntry[];
   pettyCashTransactions?: PettyCashRow[];
   dayInvoices?: Invoice[];
+  sourceFilter: BillSource;
+  onSourceFilterChange: (value: BillSource) => void;
 }
 
 const CollectionTab: React.FC<Props> = ({
@@ -110,6 +114,8 @@ const CollectionTab: React.FC<Props> = ({
   allPayments,
   pettyCashTransactions,
   dayInvoices,
+  sourceFilter,
+  onSourceFilterChange,
 }) => {
   const [showClosing, setShowClosing] = useState(false);
   const reportRef = useRef<HTMLDivElement>(null);
@@ -406,6 +412,7 @@ const CollectionTab: React.FC<Props> = ({
       render: (_, pay) => (
         <div className="text-[11px] text-gray-500">
           <div>{pay.invoiceNo ?? "—"}</div>
+          <DeliveryTag orderNos={[pay.deliveryOrderNo]} />
           <div className="text-gray-400">
             {pay.date || "—"}{pay.time && ` · ${pay.time}`}
           </div>
@@ -492,6 +499,15 @@ const CollectionTab: React.FC<Props> = ({
         </div>
       </div>
 
+      <div>
+        <SourceFilter value={sourceFilter} onChange={onSourceFilterChange} />
+        {sourceFilter !== "all" && (
+          <p className="mt-1.5 text-[11px] text-gray-400">
+            Close Day and Export Report still include all bills.
+          </p>
+        )}
+      </div>
+
       <div
         className={`grid grid-cols-2 gap-3 ${
           canSeeTotalCollection ? "lg:grid-cols-5" : "lg:grid-cols-4"
@@ -531,7 +547,13 @@ const CollectionTab: React.FC<Props> = ({
           icon={<TbAlertCircle className="w-5 h-5" />}
           label="Total Outstanding"
           value={formatCurrency(safeOutstanding)}
-          sub="All customers (running)"
+          sub={
+            sourceFilter === "DELIVERY"
+              ? "Unpaid delivery bills (running)"
+              : sourceFilter === "COUNTER"
+                ? "Counter and opening dues (running)"
+                : "All customers (running)"
+          }
           color="red"
         />
       </div>

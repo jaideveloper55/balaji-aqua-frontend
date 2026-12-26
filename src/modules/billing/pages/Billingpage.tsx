@@ -24,6 +24,7 @@ import { getInvoiceDates, getPaymentDates, validateBillDate } from "../utils/bil
 import PageHeader from "../components/PageHeader";
 import POSTab from "../components/tabs/Postab";
 import InvoicesTab from "../components/tabs/Invoices";
+import type { BillSource } from "../components/SourceFilter";
 import PaymentsTab, { DateRange } from "../components/tabs/Payments";
 import OutstandingTab from "../components/tabs/Outstanding";
 import CollectionTab from "../components/tabs/Collection";
@@ -223,6 +224,12 @@ const BillingPage = () => {
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [invoiceStatusFilter, setInvoiceStatusFilter] = useState("all");
   const [invoiceSearch, setInvoiceSearch] = useState("");
+  // Set by "Invoices" on Outstanding: that customer's unpaid bills only
+  const [invoiceCustomer, setInvoiceCustomer] = useState<Customer | null>(null);
+  const [invoiceSource, setInvoiceSource] = useState<BillSource>("all");
+  const [paymentsSource, setPaymentsSource] = useState<BillSource>("all");
+  const [outstandingSource, setOutstandingSource] = useState<BillSource>("all");
+  const [collectionSource, setCollectionSource] = useState<BillSource>("all");
   const [paymentsSearch, setPaymentsSearch] = useState("");
   const [paymentsModeFilter, setPaymentsModeFilter] = useState<string>("all");
   const [paymentsDateRange, setPaymentsDateRange] = useState<DateRange>(null);
@@ -442,8 +449,12 @@ const BillingPage = () => {
   const invoiceApiFilters: InvoiceFilters = useMemo(() => {
     const f: InvoiceFilters = {
       limit: 200,
-      status: STATUS_FILTER_MAP[invoiceStatusFilter],
+      status:
+        STATUS_FILTER_MAP[invoiceStatusFilter] ??
+        (invoiceCustomer ? "UNPAID" : undefined),
+      customerId: invoiceCustomer?.id,
       search: invoiceSearch || undefined,
+      source: invoiceSource === "all" ? undefined : invoiceSource,
     };
     if (invoiceDateRange?.[0]) {
       f.dateFrom = invoiceDateRange[0].format("YYYY-MM-DD");
@@ -452,7 +463,13 @@ const BillingPage = () => {
       f.dateTo = invoiceDateRange[1].format("YYYY-MM-DD");
     }
     return f;
-  }, [invoiceStatusFilter, invoiceSearch, invoiceDateRange]);
+  }, [
+    invoiceStatusFilter,
+    invoiceSearch,
+    invoiceSource,
+    invoiceDateRange,
+    invoiceCustomer,
+  ]);
 
   const paymentApiFilters: PaymentFilters = useMemo(() => {
     const onCollection = activeTab === "collection";
@@ -469,9 +486,11 @@ const BillingPage = () => {
       if (collectionSearch) f.search = collectionSearch;
       const apiMode = COLLECTION_MODE_TO_API[collectionModeFilter];
       if (apiMode) f.paymentMode = apiMode;
+      if (collectionSource !== "all") f.source = collectionSource;
     } else if (activeTab === "payments") {
       const apiMode = PAYMENTS_TAB_MODE_TO_API[paymentsModeFilter];
       if (apiMode) f.paymentMode = apiMode;
+      if (paymentsSource !== "all") f.source = paymentsSource;
     }
     return f;
   }, [
@@ -482,6 +501,8 @@ const BillingPage = () => {
     collectionModeFilter,
     paymentsDateRange,
     paymentsModeFilter,
+    paymentsSource,
+    collectionSource,
   ]);
 
   const outstandingApiFilters: OutstandingFilters = useMemo(
@@ -585,10 +606,36 @@ const BillingPage = () => {
     staleTime: 1000 * 60,
   });
 
-  const { data: dailySummary } = useQuery({
-    queryKey: ["billing-daily-summary", dailySummaryFilters],
+  // Separate from the query above, so payment pickers and reports keep every customer
+  const { data: outstandingBySource, isFetching: isLoadingBySource } = useQuery({
+    queryKey: ["billing-outstanding", outstandingApiFilters, outstandingSource],
     queryFn: () =>
-      getDailySummaryApi(dailySummaryFilters).then((res) => res.data),
+      getOutstandingApi({
+        ...outstandingApiFilters,
+        source: outstandingSource === "all" ? undefined : outstandingSource,
+      }).then((res) => res.data),
+    enabled: outstandingSource !== "all",
+  });
+  const outstandingView =
+    outstandingSource === "all" ? outstandingData : outstandingBySource;
+
+  const { data: collectionDues } = useQuery({
+    queryKey: ["billing-outstanding", "collection", collectionSource],
+    queryFn: () =>
+      getOutstandingApi({
+        source: collectionSource === "all" ? undefined : collectionSource,
+        limit: 1,
+      }).then((res) => res.data),
+    enabled: collectionSource !== "all",
+  });
+
+  const { data: dailySummary } = useQuery({
+    queryKey: ["billing-daily-summary", dailySummaryFilters, collectionSource],
+    queryFn: () =>
+      getDailySummaryApi({
+        ...dailySummaryFilters,
+        source: collectionSource === "all" ? undefined : collectionSource,
+      }).then((res) => res.data),
     enabled: activeTab === "collection",
     staleTime: 1000 * 60 * 5,
   });
@@ -681,6 +728,7 @@ const BillingPage = () => {
       id: inv.id,
       customerDbId: inv.customer?.id ?? null,
       invoiceNo: inv.invoiceNumber,
+      deliveryOrderNo: inv.deliveryOrder?.orderNo ?? null,
       customerId: inv.customer?.customerCode ?? "WALK-IN",
       customerName: inv.customer?.name ?? inv.walkInName ?? "Walk-in",
       customerType: TYPE_MAP[inv.customer?.type] ?? "Walk-in",
@@ -749,6 +797,7 @@ const BillingPage = () => {
         invoiceTotal: p.invoice?.totalAmount,
         paymentNo: p.paymentNumber,
         invoiceNo: p.invoiceLabel ?? p.invoice?.invoiceNumber ?? "—",
+        deliveryOrderNo: p.invoice?.deliveryOrder?.orderNo ?? null,
         customerId: p.customer?.customerCode ?? "",
         customerName: p.customer?.name ?? p.walkInName ?? "",
         amount: p.amount,
@@ -793,9 +842,7 @@ const BillingPage = () => {
   const todaySummaryData = paymentsData?.todaySummary ?? {};
   const todayTotal = todaySummaryData?.total ?? 0;
 
-  const customersWithDues: Customer[] = useMemo(
-    () =>
-      (outstandingData?.data ?? []).map((c: any) => ({
+  const toDueCustomer = (c: any): Customer => ({
         id: c.id,
         customerId: c.customerCode ?? c.id,
         name: c.name,
@@ -803,8 +850,10 @@ const BillingPage = () => {
         email: c.email ?? "",
         type: (TYPE_MAP[c.type] ?? "Residential") as Customer["type"],
         status: "Active" as const,
-        outstanding: c.outstandingBalance ?? 0,
+        outstanding: c.accountBalance ?? c.outstandingBalance ?? 0,
+        sourceDue: c.outstandingBalance ?? 0,
         overdueDays: c.overdueDays ?? 0,
+        deliveryOrderNos: c.deliveryOrderNos ?? [],
         lastPaymentDate: c.lastPaid
           ? new Date(c.lastPaid).toLocaleDateString("en-IN")
           : "—",
@@ -812,12 +861,14 @@ const BillingPage = () => {
         pricing: [],
         depositJars: 0,
         depositCans: 0,
-      })),
-    [outstandingData],
+  });
+
+  const outstandingRows: Customer[] = useMemo(
+    () => (outstandingView?.data ?? []).map(toDueCustomer),
+    [outstandingView],
   );
 
   const totalOutstanding = outstandingData?.summary?.totalOutstanding ?? 0;
-  const highRiskCount = outstandingData?.summary?.highRiskCount ?? 0;
 
   const invoiceStats = useMemo(() => {
     const backendStats = (invoicesData as any)?.stats;
@@ -1556,7 +1607,11 @@ const BillingPage = () => {
 
   const handleViewInvoicesFromOutstanding = (customer: Customer) => {
     setActiveTab("invoices");
-    setInvoiceSearch(customer.name);
+    setInvoiceCustomer(customer);
+    setInvoiceSource(outstandingSource);
+    setInvoiceStatusFilter("all");
+    setInvoiceSearch("");
+    setInvoiceDateRange(null);
   };
 
   const handleCancelInvoice = (invoice: Invoice) => {
@@ -1738,6 +1793,10 @@ const BillingPage = () => {
             stats={invoiceStats}
             search={invoiceSearch}
             statusFilter={invoiceStatusFilter}
+            customerName={invoiceCustomer?.name}
+            onClearCustomer={() => setInvoiceCustomer(null)}
+            sourceFilter={invoiceSource}
+            onSourceFilterChange={setInvoiceSource}
             onDateRangeChange={setInvoiceDateRange}
             dateRange={invoiceDateRange}
             onDelete={handleDeleteInvoice}
@@ -1775,6 +1834,8 @@ const BillingPage = () => {
             paymentsCount={paymentsKpis.count}
             search={paymentsSearch}
             modeFilter={paymentsModeFilter}
+            sourceFilter={paymentsSource}
+            onSourceFilterChange={setPaymentsSource}
             dateRange={paymentsDateRange}
             onSearchChange={setPaymentsSearch}
             onModeFilterChange={setPaymentsModeFilter}
@@ -1800,14 +1861,14 @@ const BillingPage = () => {
         {activeTab === "outstanding" && (
           <OutstandingTab
             onExport={() => openExport("outstanding")}
-            customers={customersWithDues}
-            totalOutstanding={totalOutstanding}
-            highRiskCount={highRiskCount}
+            customers={outstandingRows}
+            totalOutstanding={outstandingView?.summary?.totalOutstanding ?? 0}
+            highRiskCount={outstandingView?.summary?.highRiskCount ?? 0}
             customersWithDuesCount={
-              outstandingData?.summary?.customersWithDues ?? 0
+              outstandingView?.summary?.customersWithDues ?? 0
             }
-            avgOverdueDays={outstandingData?.summary?.avgOverdueDays ?? 0}
-            totalCount={outstandingData?.meta?.total ?? 0}
+            avgOverdueDays={outstandingView?.summary?.avgOverdueDays ?? 0}
+            totalCount={outstandingView?.meta?.total ?? 0}
             page={outstandingPage}
             pageSize={OUTSTANDING_PAGE_SIZE}
             onPageChange={setOutstandingPage}
@@ -1819,11 +1880,22 @@ const BillingPage = () => {
             onSortChange={setOutstandingSortBy}
             onRecordPayment={handleRecordPaymentFromOutstanding}
             onViewInvoices={handleViewInvoicesFromOutstanding}
+            sourceFilter={outstandingSource}
+            onSourceFilterChange={(v) => {
+              setOutstandingSource(v);
+              setOutstandingPage(1);
+            }}
+            isLoading={outstandingSource !== "all" && isLoadingBySource}
           />
         )}
 
         {activeTab === "collection" && (
           <CollectionTab
+            sourceFilter={collectionSource}
+            onSourceFilterChange={(v) => {
+              setCollectionSource(v);
+              setCollectionPage(1);
+            }}
             onExport={() => openExport("summary")}
             dateRange={collectionDateRange}
             onDateRangeChange={(r) => {
@@ -1844,7 +1916,11 @@ const BillingPage = () => {
             selectedUPI={dailySummary?.payments?.UPI ?? 0}
             selectedBank={dailySummary?.payments?.BANK_TRANSFER ?? 0}
             selectedTotal={dailySummary?.payments?.total ?? 0}
-            totalOutstanding={totalOutstanding}
+            totalOutstanding={
+              collectionSource === "all"
+                ? totalOutstanding
+                : collectionDues?.summary?.totalOutstanding
+            }
             invoiceCount={dailySummary?.invoices?.count ?? 0}
             invoicedTotal={dailySummary?.invoices?.totalBilled ?? 0}
             creditSales={dailySummary?.creditSales ?? 0}

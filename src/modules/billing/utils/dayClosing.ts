@@ -80,6 +80,7 @@ export function mapClosingCustomers(
     previousOutstanding: row.oldBalance,
     newOutstanding: row.newBalance,
     adjustments: row.adjustments,
+    deliveryOrderNos: row.deliveryOrderNos,
   }));
 }
 

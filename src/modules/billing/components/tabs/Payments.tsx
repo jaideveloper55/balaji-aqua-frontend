@@ -15,6 +15,8 @@ import {
 import { HiMiniQrCode, HiBuildingLibrary, HiBanknotes } from "react-icons/hi2";
 import { formatCurrency } from "../../utils/Helpers";
 import StatCard from "../StatCard";
+import DeliveryTag from "../DeliveryTag";
+import SourceFilter, { BillSource } from "../SourceFilter";
 import { PaymentEntry } from "../../types/billing";
 import CustomDateRange from "../../../../components/common/CustomDateRange";
 export type DateRange = [Dayjs | null, Dayjs | null] | null;
@@ -28,6 +30,8 @@ interface Props {
   paymentsCount: number;
   search: string;
   modeFilter: string;
+  sourceFilter: BillSource;
+  onSourceFilterChange: (value: BillSource) => void;
   dateRange: DateRange;
   onSearchChange: (v: string) => void;
   onModeFilterChange: (v: string) => void;
@@ -48,6 +52,8 @@ const PaymentsTab: React.FC<Props> = ({
   paymentsCount,
   search,
   modeFilter,
+  sourceFilter,
+  onSourceFilterChange,
   dateRange,
   onSearchChange,
   onModeFilterChange,
@@ -118,8 +124,11 @@ const PaymentsTab: React.FC<Props> = ({
       dataIndex: "invoiceNo",
       width: 120,
       align: "center",
-      render: (no: string) => (
-        <span className="font-mono text-[12px] text-gray-500">{no}</span>
+      render: (no: string, r) => (
+        <div className="flex flex-col items-center">
+          <span className="font-mono text-[12px] text-gray-500">{no}</span>
+          <DeliveryTag orderNos={[r.deliveryOrderNo]} />
+        </div>
       ),
     },
     {
@@ -220,6 +229,8 @@ const PaymentsTab: React.FC<Props> = ({
           </button>
         </div>
       </div>
+
+      <SourceFilter value={sourceFilter} onChange={onSourceFilterChange} />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatCard

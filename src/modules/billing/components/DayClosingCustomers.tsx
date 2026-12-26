@@ -1,4 +1,5 @@
 import React from "react";
+import DeliveryTag from "./DeliveryTag";
 import type { ClosingCustomerView, ClosingTotals } from "../types/dayClosing";
 import { closingBalance, closingMoney } from "../utils/dayClosing";
 
@@ -70,6 +71,7 @@ export default function DayClosingCustomers({ rows, totals }: Props) {
                       {row.customerCode ?? "Walk-in"}
                       {row.invoiceCount === 0 ? " · Collection only" : ""}
                     </div>
+                    <DeliveryTag orderNos={row.deliveryOrderNos} />
                   </td>
                   <td className="px-3 py-3 text-right text-slate-500">
                     {row.invoiceCount}

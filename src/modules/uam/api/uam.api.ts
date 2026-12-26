@@ -49,3 +49,7 @@ export const updateRolePermissionsApi = (
 
 export const deleteUserPermanentlyApi = (id: string) =>
   authAxios.delete(`/users/${id}/permanent`);
+
+// Super Admin only: no current password needed for another user
+export const resetUserPasswordApi = (id: string, newPassword: string) =>
+  authAxios.patch(`/users/${id}/password`, { newPassword });

@@ -33,6 +33,8 @@ interface CustomInputProps<T extends FieldValues> {
   rules?: any;
   numbersOnly?: boolean;
   transformValue?: (value: string) => string;
+  // For password fields, e.g. "new-password" stops the browser filling a saved one
+  autoComplete?: string;
 }
 
 const ICON_MAP = {
@@ -57,6 +59,7 @@ const CustomInput = <T extends FieldValues>({
   rules,
   numbersOnly = false,
   transformValue,
+  autoComplete,
 }: CustomInputProps<T>) => {
   const errorMessage = errors?.[name]?.message as string | undefined;
   const hasError = !!errorMessage;
@@ -110,6 +113,7 @@ const CustomInput = <T extends FieldValues>({
               placeholder={placeholder}
               disabled={disabled}
               autoFocus={autoFocus}
+              autoComplete={autoComplete}
               status={hasError ? "error" : ""}
               prefix={prefixIcon}
               iconRender={(visible) =>

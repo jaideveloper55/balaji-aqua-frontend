@@ -17,6 +17,8 @@ import {
 import { HiClipboardDocumentList } from "react-icons/hi2";
 import { formatCurrency, getCustomerTypeColor } from "../../utils/Helpers";
 import StatCard from "../StatCard";
+import DeliveryTag from "../DeliveryTag";
+import SourceFilter, { BillSource } from "../SourceFilter";
 import { Invoice } from "../../types/billing";
 import CustomDateRange from "../../../../components/common/CustomDateRange";
 
@@ -34,10 +36,14 @@ interface InvoiceStats {
 }
 
 interface Props {
+  customerName?: string;
+  onClearCustomer: () => void;
   invoices: Invoice[];
   stats: InvoiceStats;
   search: string;
   statusFilter: string;
+  sourceFilter: BillSource;
+  onSourceFilterChange: (value: BillSource) => void;
   onDelete?: (invoice: Invoice) => void;
   dateRange: DateRange;
   onSearchChange: (value: string) => void;
@@ -111,10 +117,14 @@ const sendInvoiceWhatsApp = async (invoice: Invoice) => {
 };
 
 const InvoicesTab: React.FC<Props> = ({
+  customerName,
+  onClearCustomer,
   invoices,
   stats,
   search,
   statusFilter,
+  sourceFilter,
+  onSourceFilterChange,
   onDateRangeChange,
   onSearchChange,
   onStatusFilterChange,
@@ -160,6 +170,7 @@ const InvoicesTab: React.FC<Props> = ({
           <div className="text-[11px] text-gray-400">
             Bill date: {r.date}
           </div>
+          <DeliveryTag orderNos={[r.deliveryOrderNo]} />
         </div>
       ),
     },
@@ -428,6 +439,23 @@ const InvoicesTab: React.FC<Props> = ({
 
   return (
     <div className="space-y-5 py-5">
+      <SourceFilter value={sourceFilter} onChange={onSourceFilterChange} />
+
+      {customerName && (
+        <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-800">
+          <span>
+            Showing unpaid bills of <strong>{customerName}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={onClearCustomer}
+            className="font-semibold underline underline-offset-2"
+          >
+            Show all invoices
+          </button>
+        </div>
+      )}
+
       <div
         className={`grid gap-4 ${
           canSeeCollected ? "grid-cols-4" : "grid-cols-3"

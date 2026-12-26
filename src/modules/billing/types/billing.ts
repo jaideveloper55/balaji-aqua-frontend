@@ -22,6 +22,9 @@ export interface Customer {
   depositJars: number;
   depositCans: number;
   lastPaymentDate?: string;
+  deliveryOrderNos?: string[];
+  // Due from the chosen bill source; `outstanding` stays the whole balance
+  sourceDue?: number;
   overdueDays?: number;
   isWalkIn?: boolean;
 }
@@ -76,6 +79,8 @@ export interface Invoice {
   id: string;
   customerDbId?: string | null;
   invoiceNo: string;
+  // Set when the bill came from a delivery order
+  deliveryOrderNo?: string | null;
   customerId: string;
   customerName: string;
   customerType: string;
@@ -120,6 +125,7 @@ export interface PaymentEntry {
   paymentModeRaw?: string;
   paymentNo: string;
   invoiceNo: string;
+  deliveryOrderNo?: string | null;
   customerId: string;
   customerName: string;
   amount: number;

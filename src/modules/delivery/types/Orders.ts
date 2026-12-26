@@ -44,6 +44,8 @@ export interface Order {
   customerId: string;
   customer: OrderCustomer;
   assignedTo: OrderAssignee | null; // null = nobody assigned yet
+  takenBy?: { id: string; name: string }; // staff member who booked it
+  source?: "APP" | "WEB"; // where it was booked
   routes: OrderRoute[]; // the one picked for this order, or else the customer's routes
   deliveryDate: string; // "YYYY-MM-DD"
   slot: string | null; // "10 AM–12 PM" (ready to show) or null = any time
