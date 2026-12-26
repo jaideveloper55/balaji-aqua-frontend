@@ -5,7 +5,8 @@ import type { OrderStats } from "../types/Orders";
 
 interface Props {
   stats?: OrderStats;
-  onCreate: () => void;
+  /** Leave out to hide "New Order", e.g. on the Route Planning tab. */
+  onCreate?: () => void;
   /** Number of delivery boys; undefined while loading. */
   boysCount?: number;
   onManageBoys: () => void;
@@ -54,14 +55,16 @@ const Deliveryheader = ({ stats, onCreate, boysCount, onManageBoys }: Props) => 
         </span>
       )}
     </button>
-    <button
-      type="button"
-      onClick={onCreate}
-      className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
-    >
-      <HiOutlinePlus className="h-5 w-5" />
-      New Order
-    </button>
+    {onCreate && (
+      <button
+        type="button"
+        onClick={onCreate}
+        className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
+      >
+        <HiOutlinePlus className="h-5 w-5" />
+        New Order
+      </button>
+    )}
     </div>
   </div>
 );

@@ -18,6 +18,7 @@ const toQueryParams = (f: OrderFilters) => {
   if (f.status) params.status = f.status;
   if (f.unassigned) params.unassigned = true;
   else if (f.assignedToId) params.assignedToId = f.assignedToId;
+  if (f.routeId) params.routeId = f.routeId;
   if (f.needsAction) params.needsAction = true;
   if (f.dateFrom) params.dateFrom = f.dateFrom;
   if (f.dateTo) params.dateTo = f.dateTo;

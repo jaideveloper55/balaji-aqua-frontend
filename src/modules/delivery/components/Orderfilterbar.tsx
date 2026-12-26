@@ -7,11 +7,13 @@ import CustomSelect from "../../../components/common/CustomSelect";
 import CustomDateRange from "../../../components/common/CustomDateRange";
 import { addDays, dayLabel, todayIST } from "../constants/Orderconstants";
 import type { DeliveryBoy, OrderFilters } from "../types/Orders";
+import type { DeliveryRoute } from "../types/Routes";
 
 const DAY = "YYYY-MM-DD";
 
 interface FilterForm {
   search: string;
+  route: string;
   assignee: string;
   range: [Dayjs, Dayjs] | null;
 }
@@ -20,6 +22,8 @@ interface Props {
   filters: OrderFilters;
   boys: DeliveryBoy[];
   boysLoading?: boolean;
+  routes: DeliveryRoute[];
+  routesLoading?: boolean;
   onChange: (patch: Partial<OrderFilters>) => void;
   onClear: () => void;
 }
@@ -27,6 +31,7 @@ interface Props {
 // filters (page state) -> form values
 const toForm = (f: OrderFilters): FilterForm => ({
   search: f.search ?? "",
+  route: f.routeId ?? "",
   assignee: f.unassigned ? "UNASSIGNED" : f.assignedToId ?? "",
   range: f.dateFrom && f.dateTo ? [dayjs(f.dateFrom), dayjs(f.dateTo)] : null,
 });
@@ -35,6 +40,8 @@ const Orderfilterbar = ({
   filters,
   boys,
   boysLoading,
+  routes,
+  routesLoading,
   onChange,
   onClear,
 }: Props) => {
@@ -49,10 +56,12 @@ const Orderfilterbar = ({
   useEffect(() => {
     const next = toForm(filters);
     setValue("search", next.search);
+    setValue("route", next.route);
     setValue("assignee", next.assignee);
     setValue("range", next.range);
   }, [
     filters.search,
+    filters.routeId,
     filters.assignedToId,
     filters.unassigned,
     filters.dateFrom,
@@ -65,6 +74,7 @@ const Orderfilterbar = ({
     const sub = watch((v, { name, type }) => {
       if (!type) return;
       if (name === "search") onChange({ search: v.search ?? "" });
+      if (name === "route") onChange({ routeId: v.route || undefined });
       if (name === "assignee") {
         const a = v.assignee;
         onChange({
@@ -139,6 +149,7 @@ const Orderfilterbar = ({
 
   const hasFilters = !!(
     filters.search ||
+    filters.routeId ||
     filters.assignedToId ||
     filters.unassigned ||
     filters.needsAction ||
@@ -149,8 +160,8 @@ const Orderfilterbar = ({
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-        <div className="md:col-span-5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-12">
+        <div className="xl:col-span-4">
           <CustomInput
             name="search"
             control={control}
@@ -161,7 +172,24 @@ const Orderfilterbar = ({
           />
         </div>
 
-        <div className="md:col-span-3">
+        <div className="xl:col-span-2">
+          <CustomSelect
+            name="route"
+            control={control}
+            errors={errors}
+            size="large"
+            placeholder="All routes"
+            isLoading={routesLoading}
+            options={routes.map((r) => ({ value: r.id, label: r.name }))}
+            notFoundContent={
+              <p className="px-2 py-4 text-center text-xs text-slate-500">
+                No routes yet. Add them in Route Planning.
+              </p>
+            }
+          />
+        </div>
+
+        <div className="xl:col-span-3">
           <CustomSelect
             name="assignee"
             control={control}
@@ -176,7 +204,7 @@ const Orderfilterbar = ({
           />
         </div>
 
-        <div className="md:col-span-4">
+        <div className="xl:col-span-3">
           <CustomDateRange
             name="range"
             control={control}

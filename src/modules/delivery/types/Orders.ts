@@ -21,6 +21,14 @@ export interface OrderAssignee {
   name: string;
 }
 
+/** A route the order is on. */
+export interface OrderRoute {
+  id: string;
+  name: string;
+  stop: number; // 1 = visited first, 0 = the customer isn't a regular stop on it
+  stopCount: number;
+}
+
 /** Present only after the delivery boy has billed the order on his phone. */
 export interface OrderBill {
   id: string;
@@ -36,6 +44,7 @@ export interface Order {
   customerId: string;
   customer: OrderCustomer;
   assignedTo: OrderAssignee | null; // null = nobody assigned yet
+  routes: OrderRoute[]; // the one picked for this order, or else the customer's routes
   deliveryDate: string; // "YYYY-MM-DD"
   slot: string | null; // "10 AM–12 PM" (ready to show) or null = any time
   slotFrom: string | null; // "10:00"
@@ -91,6 +100,7 @@ export interface OrderFilters {
   status?: OrderStatus;
   assignedToId?: string;
   unassigned?: boolean;
+  routeId?: string;
   /** Only orders that need action now: overdue (earlier day) or late (today's slot has ended). */
   needsAction?: boolean;
   dateFrom?: string;
@@ -129,6 +139,7 @@ export interface OrderFormValues {
   customerSearch: string; // only feeds the search box, never saved
   deliveryDate: string; // "YYYY-MM-DD"
   slot: string; // "10:00-12:00" or "" = any time
+  routeId: string; // "" = no route
   assignedToId: string; // "" = assign later
   note: string;
   productSearch: string; // only feeds the search box, never saved
@@ -143,6 +154,7 @@ export interface OrderPayload {
   deliveryDate: string;
   slotFrom: string | null;
   slotTo: string | null;
+  routeId?: string | null; // null = no route; left out = the usual one, or unchanged when editing
   assignedToId: string | null; // null = nobody yet
   note: string | null;
 }

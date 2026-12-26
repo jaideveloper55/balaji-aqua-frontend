@@ -1,4 +1,4 @@
-import { Table, Tooltip } from "antd";
+import { Grid, Table, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
   HiOutlineAnnotation,
@@ -20,6 +20,7 @@ import type { DeliveryBoy, Order } from "../types/Orders";
 import Assigndropdown from "./Assigndropdown";
 import Orderactionsmenu from "./Orderactionsmenu";
 import Orderstatusbadge from "./Orderstatusbadge";
+import Routecell from "./Routecell";
 
 interface Props {
   orders: Order[];
@@ -62,13 +63,16 @@ const Ordertable = ({
   onCreate,
   onClearFilters,
 }: Props) => {
+  // Widths add up to 1272px, so all columns fit on a 1440px screen.
+  // Pinning keeps Deliver in view when the table is wider than the screen. On a phone it would cover the rows.
+  const pinned = Grid.useBreakpoint().lg ? ("right" as const) : undefined;
   const columns: ColumnsType<Order> = [
     {
       title: "Order",
       key: "order",
-      width: 150,
+      width: 165,
       render: (_, o) => (
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col items-center gap-1">
           <span className="w-fit whitespace-nowrap rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">
             {o.orderNo}
           </span>
@@ -83,9 +87,9 @@ const Ordertable = ({
     {
       title: "Customer",
       key: "customer",
-      width: 250,
+      width: 205,
       render: (_, o) => (
-        <div className="flex items-center gap-3">
+        <div className="flex items-center justify-center gap-3 text-left">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-sm font-bold text-white">
             {initials(o.customer.name)}
           </div>
@@ -93,7 +97,7 @@ const Ordertable = ({
             <div className="truncate font-semibold text-slate-900">
               {o.customer.name}
             </div>
-            <div className="mt-0.5 flex items-center gap-3 text-xs text-slate-500">
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-slate-500">
               <span className="flex items-center gap-1">
                 <HiOutlinePhone className="h-3.5 w-3.5" />
                 {o.customer.phone}
@@ -112,7 +116,7 @@ const Ordertable = ({
     {
       title: "Items",
       key: "items",
-      width: 230,
+      width: 125,
       render: (_, o) => {
         const units = o.items.reduce((sum, i) => sum + i.qty, 0);
         return (
@@ -142,7 +146,7 @@ const Ordertable = ({
                 {units} {units === 1 ? "unit" : "units"}
               </div>
               {o.note && (
-                <div className="mt-1 flex max-w-full items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">
+                <div className="mt-1 flex max-w-full items-center justify-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">
                   <HiOutlineAnnotation className="h-3.5 w-3.5 shrink-0" />
                   <span className="truncate">{o.note}</span>
                 </div>
@@ -155,9 +159,9 @@ const Ordertable = ({
     {
       title: "Delivery",
       key: "delivery",
-      width: 175,
+      width: 130,
       render: (_, o) => (
-        <div className="flex flex-col items-start gap-1">
+        <div className="flex flex-col items-center gap-1">
           <span
             className={`rounded-md px-2 py-0.5 text-xs font-semibold ${dayChip(
               o
@@ -166,11 +170,11 @@ const Ordertable = ({
             {dayLabel(o.deliveryDate)}
           </span>
           <span
-            className={`flex items-center gap-1 whitespace-nowrap text-xs ${
+            className={`flex items-center gap-1 text-xs ${
               isLate(o) ? "font-semibold text-orange-700" : "text-slate-500"
             }`}
           >
-            <HiOutlineClock className="h-3.5 w-3.5" />
+            <HiOutlineClock className="h-3.5 w-3.5 shrink-0" />
             {o.slot ?? "Any time"}
             {isLate(o) && " · slot ended"}
           </span>
@@ -178,22 +182,31 @@ const Ordertable = ({
       ),
     },
     {
+      title: "Route",
+      key: "route",
+      width: 140,
+      render: (_, o) => <Routecell routes={o.routes} />,
+    },
+    {
       title: "Delivery boy",
       key: "boy",
-      width: 190,
+      width: 206,
       render: (_, o) => (
-        <Assigndropdown
-          order={o}
-          boys={boys}
-          saving={assigningId === o.id}
-          onAssign={onAssign}
-        />
+        <div className="flex justify-center">
+          <Assigndropdown
+            current={o.assignedTo}
+            readOnly={o.status !== "PENDING"}
+            boys={boys}
+            saving={assigningId === o.id}
+            onAssign={(boyId) => onAssign(o, boyId)}
+          />
+        </div>
       ),
     },
     {
       title: "Status",
       key: "status",
-      width: 130,
+      width: 125,
       render: (_, o) => {
         const badge = (
           <Orderstatusbadge
@@ -211,7 +224,7 @@ const Ordertable = ({
           >
             <div>
               {badge}
-              <div className="mt-1 flex items-start gap-1 text-[11px] font-medium text-red-700">
+              <div className="mt-1 flex items-start justify-center gap-1 text-[11px] font-medium text-red-700">
                 <HiOutlineExclamation className="h-3.5 w-3.5 shrink-0" />
                 <span className="line-clamp-2">{o.failedAttempt.reason}</span>
               </div>
@@ -225,11 +238,11 @@ const Ordertable = ({
     {
       title: "Bill",
       key: "bill",
-      align: "right",
-      width: 140,
+      fixed: pinned,
+      width: 120,
       render: (_, o) =>
         o.bill ? (
-          <div className="text-right">
+          <div>
             <div className="whitespace-nowrap font-bold text-slate-900">
               {formatINR(o.bill.amount)}
             </div>
@@ -254,8 +267,8 @@ const Ordertable = ({
     {
       title: "",
       key: "actions",
+      fixed: pinned,
       width: 56,
-      align: "center",
       render: (_, o) => (
         <Orderactionsmenu
           order={o}
@@ -270,7 +283,7 @@ const Ordertable = ({
   return (
     <Table<Order>
       rowKey="id"
-      columns={columns}
+      columns={columns.map((c) => ({ ...c, align: "center" as const }))}
       dataSource={orders}
       loading={loading}
       scroll={{ x: 1100 }}

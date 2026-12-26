@@ -5,6 +5,8 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { HiOutlineClipboardList, HiOutlineLocationMarker } from "react-icons/hi";
+import CustomTabs from "../../../components/common/CustomTabs";
 import {
   successNotification,
   errorNotification,
@@ -44,6 +46,8 @@ import Deliverordermodal from "../components/Deliverordermodal";
 import Cancelordermodal from "../components/Cancelordermodal";
 import Deliveryboysmodal from "../components/Deliveryboysmodal";
 import Adddeliveryboymodal from "../components/Adddeliveryboymodal";
+import Routeplanner from "../components/Routeplanner";
+import { useRoutes } from "../hooks/useRoutes";
 import { useAuthStore } from "../../../store/auth.store";
 
 // The office mostly cares about TODAY, so the page starts there.
@@ -56,10 +60,16 @@ const initialFilters = (): OrderFilters => ({
 
 const EMPTY_COUNTS = { all: 0, PENDING: 0, DELIVERED: 0, CANCELLED: 0 };
 
+const TABS = [
+  { key: "orders", label: "Orders", icon: <HiOutlineClipboardList size={15} /> },
+  { key: "routes", label: "Route Planning", icon: <HiOutlineLocationMarker size={15} /> },
+];
+
 const DeliveryPage = () => {
   const queryClient = useQueryClient();
 
   // ── State ─────────────────────────────────────────────────────────────────────────────────────
+  const [tab, setTab] = useState("orders");
   const [filters, setFilters] = useState<OrderFilters>(initialFilters);
   const [createOpen, setCreateOpen] = useState(false); // New Order modal
   const [boysOpen, setBoysOpen] = useState(false); // Delivery Boys list
@@ -107,6 +117,7 @@ const DeliveryPage = () => {
     staleTime: 1000 * 60 * 5,
   });
   const boys = options?.boys ?? [];
+  const { data: routes = [], isLoading: routesLoading } = useRoutes();
 
   // ── Mutations ─────────────────────────────────────────────────────────────────────────────────
   const fail = (title: string, fallback: string) => (err: unknown) =>
@@ -132,7 +143,8 @@ const DeliveryPage = () => {
       const outside =
         (filters.dateFrom && saved.deliveryDate < filters.dateFrom) ||
         (filters.dateTo && saved.deliveryDate > filters.dateTo) ||
-        filters.needsAction;
+        filters.needsAction ||
+        (filters.routeId && !saved.routes.some((r) => r.id === filters.routeId));
       if (outside) {
         setFilters((f) => ({
           page: 1,
@@ -196,6 +208,7 @@ const DeliveryPage = () => {
     const today = todayIST();
     const base = {
       search: "",
+      routeId: undefined,
       assignedToId: undefined,
       unassigned: undefined,
       needsAction: undefined,
@@ -232,6 +245,7 @@ const DeliveryPage = () => {
 
   const hasFilters = !!(
     filters.search ||
+    filters.routeId ||
     filters.status ||
     filters.assignedToId ||
     filters.unassigned ||
@@ -246,50 +260,67 @@ const DeliveryPage = () => {
     <div className="space-y-6">
       <Deliveryheader
         stats={stats}
-        onCreate={() => setCreateOpen(true)}
+        onCreate={tab === "orders" ? () => setCreateOpen(true) : undefined}
         boysCount={boysLoading ? undefined : boys.length}
         onManageBoys={() => setBoysOpen(true)}
       />
 
-      <Orderstatcards stats={stats} onSelect={handleStat} />
+      <CustomTabs items={TABS} activeKey={tab} onChange={setTab} className="w-full sm:max-w-sm" />
 
-      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <Orderstatustabs
-          active={filters.status}
-          counts={list?.counts ?? EMPTY_COUNTS}
-          onChange={setStatus}
-          onRefresh={() => {
-            refetch();
-            refetchStats();
-          }}
-        />
-
-        <Orderfilterbar
-          filters={filters}
+      {tab === "routes" ? (
+        <Routeplanner
           boys={boys}
           boysLoading={boysLoading}
-          onChange={patchFilters}
-          onClear={clearFilters}
+          canAddBoys={canAddBoys}
+          onDeleted={(id) => {
+            if (id === filters.routeId) patchFilters({ routeId: undefined });
+          }}
         />
+      ) : (
+        <>
+          <Orderstatcards stats={stats} onSelect={handleStat} />
 
-        <Ordertable
-          orders={list?.data ?? []}
-          loading={isLoading}
-          boys={boys}
-          page={filters.page}
-          pageSize={filters.limit}
-          total={list?.pagination.total ?? 0}
-          assigningId={assigningId}
-          hasFilters={hasFilters}
-          onPageChange={(page, limit) => setFilters((f) => ({ ...f, page, limit }))}
-          onEdit={setEditOrder}
-          onCancel={setCancelTarget}
-          onDeliver={setDeliverTarget}
-          onAssign={(order, boyId) => assignMutation.mutate({ order, boyId })}
-          onCreate={() => setCreateOpen(true)}
-          onClearFilters={clearFilters}
-        />
-      </div>
+          <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <Orderstatustabs
+              active={filters.status}
+              counts={list?.counts ?? EMPTY_COUNTS}
+              onChange={setStatus}
+              onRefresh={() => {
+                refetch();
+                refetchStats();
+              }}
+            />
+
+            <Orderfilterbar
+              filters={filters}
+              boys={boys}
+              boysLoading={boysLoading}
+              routes={routes}
+              routesLoading={routesLoading}
+              onChange={patchFilters}
+              onClear={clearFilters}
+            />
+
+            <Ordertable
+              orders={list?.data ?? []}
+              loading={isLoading}
+              boys={boys}
+              page={filters.page}
+              pageSize={filters.limit}
+              total={list?.pagination.total ?? 0}
+              assigningId={assigningId}
+              hasFilters={hasFilters}
+              onPageChange={(page, limit) => setFilters((f) => ({ ...f, page, limit }))}
+              onEdit={setEditOrder}
+              onCancel={setCancelTarget}
+              onDeliver={setDeliverTarget}
+              onAssign={(order, boyId) => assignMutation.mutate({ order, boyId })}
+              onCreate={() => setCreateOpen(true)}
+              onClearFilters={clearFilters}
+            />
+          </div>
+        </>
+      )}
 
       {/* Mounted only while open, so every open starts with a clean form. */}
       {(createOpen || editOrder) && (
@@ -304,6 +335,7 @@ const DeliveryPage = () => {
           onSave={(payload) => saveMutation.mutate({ id: editOrder?.id, payload })}
           onAddBoy={canAddBoys ? () => setAddBoyOpen(true) : undefined}
           newBoyId={newBoyId}
+          covered={addBoyOpen}
         />
       )}
 

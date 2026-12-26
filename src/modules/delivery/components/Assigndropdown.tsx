@@ -6,13 +6,16 @@ import {
   HiOutlineUserAdd,
 } from "react-icons/hi";
 import { initials } from "../constants/Orderconstants";
-import type { DeliveryBoy, Order } from "../types/Orders";
+import type { DeliveryBoy, OrderAssignee } from "../types/Orders";
 
 interface Props {
-  order: Order;
+  /** Who has it now; null = nobody. */
+  current: OrderAssignee | null;
+  /** Plain text, nothing to click (finished orders). */
+  readOnly?: boolean;
   boys: DeliveryBoy[];
   saving?: boolean;
-  onAssign: (order: Order, boyId: string | null) => void;
+  onAssign: (boyId: string | null) => void;
 }
 
 const Avatar = ({ name }: { name: string }) => (
@@ -21,11 +24,8 @@ const Avatar = ({ name }: { name: string }) => (
   </span>
 );
 
-const Assigndropdown = ({ order, boys, saving, onAssign }: Props) => {
-  const current = order.assignedTo;
-
-  // Finished orders: plain text, nothing to click.
-  if (order.status !== "PENDING") {
+const Assigndropdown = ({ current, readOnly, boys, saving, onAssign }: Props) => {
+  if (readOnly) {
     return current ? (
       <span className="flex items-center gap-2 whitespace-nowrap text-sm font-medium text-slate-700">
         <Avatar name={current.name} />
@@ -72,7 +72,7 @@ const Assigndropdown = ({ order, boys, saving, onAssign }: Props) => {
         items,
         onClick: ({ key }) => {
           if (key === "_none") return;
-          onAssign(order, key === "_unassign" ? null : key);
+          onAssign(key === "_unassign" ? null : key);
         },
       }}
     >
